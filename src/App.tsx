@@ -132,9 +132,22 @@ export default function App() {
   const engineRef = useRef<MonoStreamAudioEngine | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastKeyTimeRef = useRef<number>(0);
+  const playRequestIdRef = useRef<number>(0);
 
   const activePreset =
     presets.find((p) => p.id === activeId) || presets[0] || INITIAL_20_PRESETS[0];
+
+  // Mutable refs so Tesla Model 3 MediaSession handlers registered once on mount never read stale closures
+  const currentStationRef = useRef<PresetStation>(activePreset);
+  const presetsRef = useRef<PresetStation[]>(presets);
+
+  useEffect(() => {
+    currentStationRef.current = activePreset;
+  }, [activePreset]);
+
+  useEffect(() => {
+    presetsRef.current = presets;
+  }, [presets]);
 
   // Non-blocking floating toast notification helper
   const showToast = useCallback(
@@ -148,6 +161,37 @@ export default function App() {
     []
   );
 
+  // Atomic live stream tuning & pause helpers shared between UI and Tesla steering wheel
+  const playStationLive = useCallback((station: PresetStation) => {
+    playRequestIdRef.current += 1;
+    currentStationRef.current = station;
+    setActiveId(station.id);
+
+    if ('mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.playbackState = 'playing';
+      } catch {
+        // ignore
+      }
+    }
+
+    engineRef.current?.playPreset(station);
+  }, []);
+
+  const pauseStationLive = useCallback(() => {
+    playRequestIdRef.current += 1;
+    engineRef.current?.pause();
+
+    // Keep metadata intact on Tesla display and mark session as 'paused' (never 'none')
+    if ('mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.playbackState = 'paused';
+      } catch {
+        // ignore
+      }
+    }
+  }, []);
+
   // Initialize Web Audio DSP Engine once
   useEffect(() => {
     const engine = new MonoStreamAudioEngine({
@@ -157,6 +201,13 @@ export default function App() {
       },
       onPlayStateChange: (playing) => {
         setIsPlaying(playing);
+        if ('mediaSession' in navigator) {
+          try {
+            navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
+          } catch {
+            // ignore
+          }
+        }
       },
       onFallbackResolved: (presetId, resolvedUrl) => {
         setPresets((prev) =>
@@ -211,38 +262,44 @@ export default function App() {
   // Playback Control Handlers
   const handleSelectPreset = useCallback(
     (preset: PresetStation) => {
-      setActiveId(preset.id);
-      if (engineRef.current) {
-        if (activeId === preset.id && isPlaying) {
-          engineRef.current.pause();
-        } else {
-          engineRef.current.playPreset(preset);
-        }
+      if (activeId === preset.id && isPlaying) {
+        pauseStationLive();
+      } else {
+        playStationLive(preset);
       }
     },
-    [activeId, isPlaying]
+    [activeId, isPlaying, pauseStationLive, playStationLive]
   );
 
   const handleTogglePlay = useCallback(() => {
-    if (!engineRef.current) return;
-    engineRef.current.togglePlay(activePreset);
-  }, [activePreset]);
+    if (isPlaying) {
+      pauseStationLive();
+    } else {
+      playStationLive(currentStationRef.current);
+    }
+  }, [isPlaying, pauseStationLive, playStationLive]);
 
   const handlePrevPreset = useCallback(() => {
-    const currentIndex = presets.findIndex((p) => p.id === activeId);
-    const prevIndex = (currentIndex - 1 + presets.length) % presets.length;
-    const prevPreset = presets[prevIndex];
-    setActiveId(prevPreset.id);
-    engineRef.current?.playPreset(prevPreset);
-  }, [presets, activeId]);
+    const list = presetsRef.current;
+    const currentId = currentStationRef.current.id;
+    const currentIndex = list.findIndex((p) => p.id === currentId);
+    const prevIndex = (currentIndex - 1 + list.length) % list.length;
+    const prevPreset = list[prevIndex];
+    if (prevPreset) {
+      playStationLive(prevPreset);
+    }
+  }, [playStationLive]);
 
   const handleNextPreset = useCallback(() => {
-    const currentIndex = presets.findIndex((p) => p.id === activeId);
-    const nextIndex = (currentIndex + 1) % presets.length;
-    const nextPreset = presets[nextIndex];
-    setActiveId(nextPreset.id);
-    engineRef.current?.playPreset(nextPreset);
-  }, [presets, activeId]);
+    const list = presetsRef.current;
+    const currentId = currentStationRef.current.id;
+    const currentIndex = list.findIndex((p) => p.id === currentId);
+    const nextIndex = (currentIndex + 1) % list.length;
+    const nextPreset = list[nextIndex];
+    if (nextPreset) {
+      playStationLive(nextPreset);
+    }
+  }, [playStationLive]);
 
   const handleChangeVolume = useCallback((nextVal: number) => {
     setVolume(nextVal);
@@ -264,7 +321,38 @@ export default function App() {
     engineRef.current?.setEqualizer(nextEq);
   }, []);
 
-  // Synchronize with Hardware & Vehicle Media Session API
+  // 1. Register permanent MediaSession action handlers ONCE on mount using currentStationRef
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return;
+
+    const handleTeslaWheelPlay = () => {
+      const station = currentStationRef.current;
+      if (!station) return;
+      playStationLive(station);
+    };
+
+    const handleTeslaWheelPause = () => {
+      pauseStationLive();
+    };
+
+    const actions: Array<[MediaSessionAction, MediaSessionActionHandler]> = [
+      ['play', handleTeslaWheelPlay],
+      ['pause', handleTeslaWheelPause],
+      ['stop', handleTeslaWheelPause],
+      ['previoustrack', () => handlePrevPreset()],
+      ['nexttrack', () => handleNextPreset()],
+    ];
+
+    for (const [action, handler] of actions) {
+      try {
+        navigator.mediaSession.setActionHandler(action, handler);
+      } catch {
+        // Ignore unsupported mediaSession action in specific browser
+      }
+    }
+  }, [playStationLive, pauseStationLive, handlePrevPreset, handleNextPreset]);
+
+  // 2. Keep MediaSession metadata and playbackState synced without ever clearing metadata on pause
   useEffect(() => {
     if (!('mediaSession' in navigator)) return;
 
@@ -290,23 +378,10 @@ export default function App() {
       });
 
       navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
-
-      navigator.mediaSession.setActionHandler('play', () => {
-        engineRef.current?.playPreset(activePreset);
-      });
-      navigator.mediaSession.setActionHandler('pause', () => {
-        engineRef.current?.pause();
-      });
-      navigator.mediaSession.setActionHandler('previoustrack', () => {
-        handlePrevPreset();
-      });
-      navigator.mediaSession.setActionHandler('nexttrack', () => {
-        handleNextPreset();
-      });
     } catch {
-      // Ignore unsupported mediaSession actions
+      // Ignore unsupported mediaSession metadata
     }
-  }, [activePreset, isPlaying, handlePrevPreset, handleNextPreset]);
+  }, [activePreset, isPlaying]);
 
   // Multimedia Keyboard Shortcuts with 300ms Debounce
   useEffect(() => {

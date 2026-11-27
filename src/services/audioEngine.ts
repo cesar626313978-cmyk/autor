@@ -126,6 +126,13 @@ export class MonoStreamAudioEngine {
 
     this.ensureAudioContext();
     this.isPlaying = true;
+    if ('mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.playbackState = 'playing';
+      } catch {
+        // ignore
+      }
+    }
     this.callbacks.onPlayStateChange(true);
     this.setMode('connecting', `Sintonizando ${preset.name}...`);
 
@@ -368,7 +375,18 @@ export class MonoStreamAudioEngine {
     this.clearTimers();
     this.stopSynthBackup();
     if (this.audioEl) {
-      this.audioEl.pause();
+      try {
+        this.audioEl.pause();
+      } catch {
+        // ignore
+      }
+    }
+    if ('mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.playbackState = 'paused';
+      } catch {
+        // ignore
+      }
     }
     this.callbacks.onPlayStateChange(false);
     this.setMode('idle', 'En Pausa');
