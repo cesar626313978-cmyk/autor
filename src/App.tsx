@@ -593,66 +593,48 @@ export default function App() {
       ========================================================================== */}
       <header className="relative z-20 shrink-0 bg-[#FFFFFF] dark:bg-[#1C1E22] border-b border-[#E2E8F0] dark:border-[#2A2D34] shadow-sm transition-colors duration-200">
         {isCarDriveMode ? (
-          /* CABECERA COMPACTA MODO COCHE AUTOMÁTICO (< 1024px) */
-          <div className="w-full h-[64px] px-2.5 sm:px-4 flex items-center justify-between gap-1.5 overflow-hidden">
-            {/* Izquierda: Logo + texto Radio */}
-            <div className="flex items-center gap-2 shrink-0 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-[#3B82F6] text-white flex items-center justify-center shadow-sm shrink-0">
-                <Radio className="w-4 h-4 stroke-[2.4]" />
+          /* CABECERA COMPACTA MODO COCHE / MÓVIL (< 1024px) - Encaje perfecto en móvil y anchura idéntica sin saltos */
+          <div className="w-full h-[56px] sm:h-[64px] px-2.5 sm:px-4 flex items-center justify-between gap-1.5 overflow-hidden">
+            {/* Izquierda: Logo + texto Radio + Botón [Inicio] */}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 min-w-0">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] bg-[#EFF6FF] dark:bg-[#1E293B] border border-[#93C5FD]/60 dark:border-[#334155] text-[#3B82F6] dark:text-[#4DA8FF] flex items-center justify-center shrink-0">
+                <Radio className="w-4 h-4 stroke-[2.2]" />
               </div>
-              <span className="text-base font-extrabold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] whitespace-nowrap">
+              <span className="text-[13px] sm:text-sm font-extrabold tracking-tight text-[#3B82F6] dark:text-[#4DA8FF] whitespace-nowrap">
                 Radio
               </span>
-            </div>
 
-            {/* Centro: Botón compacto [Inicio] + indicador [VIVO] */}
-            <div className="flex items-center gap-1.5 shrink-0">
               <a
                 href="https://www.audio-car.es"
                 target="_top"
                 rel="noopener noreferrer"
-                className="h-[36px] px-2.5 rounded-[10px] bg-[#FFFFFF] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] text-[#0F172A] dark:text-[#F8FAFC] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                className="h-[34px] sm:h-[36px] px-2.5 sm:px-3 rounded-[10px] bg-[#FFFFFF] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] text-[#0F172A] dark:text-[#F8FAFC] text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
               >
-                <Home className="w-3.5 h-3.5 text-[#3B82F6] dark:text-[#4DA8FF]" />
+                <Home className="w-3.5 h-3.5 text-[#3B82F6] dark:text-[#4DA8FF] shrink-0" />
                 <span>Inicio</span>
               </a>
-
-              <div
-                className={`h-[36px] px-2.5 rounded-[10px] border text-[11px] font-mono font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-                  isPlaying
-                    ? 'bg-[#EFF6FF] dark:bg-[#3B82F6]/15 border-[#93C5FD] dark:border-[#3B82F6]/50 text-[#3B82F6] dark:text-[#4DA8FF]'
-                    : 'bg-[#F4F6F9] dark:bg-[#16181C] border-[#E2E8F0] dark:border-[#2A2D34] text-[#475569] dark:text-[#94A3B8]'
-                }`}
-              >
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    isPlaying ? 'bg-[#EF4444]' : 'bg-[#94A3B8]'
-                  }`}
-                />
-                <span>VIVO</span>
-              </div>
             </div>
 
-            {/* Derecha: Botón [EQ], botón [Día/Noche] y botón azul [☰ Emisoras] / [▶ Reproductor] */}
+            {/* Derecha: Botón [EQ], botón [Día/Noche] y botón azul de ancho fijo idéntico en ambas vistas */}
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setIsEqOpen((prev) => !prev)}
-                className={`h-[36px] px-2.5 rounded-[10px] text-xs font-bold border flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`h-[34px] sm:h-[36px] px-2.5 rounded-[10px] text-xs font-bold border flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   isEqOpen
-                    ? 'bg-[#EFF6FF] dark:bg-[#3B82F6] text-[#3B82F6] dark:text-white border-[#93C5FD] dark:border-[#3B82F6]'
+                    ? 'bg-[#EFF6FF] dark:bg-[#1E293B] text-[#3B82F6] dark:text-[#F8FAFC] border-[#93C5FD] dark:border-[#4DA8FF]/60'
                     : 'bg-[#FFFFFF] dark:bg-[#16181C] text-[#0F172A] dark:text-[#F8FAFC] border-[#E2E8F0] dark:border-[#2A2D34]'
                 }`}
                 aria-label="Ecualizador"
               >
-                <Sliders className="w-3.5 h-3.5 text-[#3B82F6] dark:text-current" />
+                <Sliders className="w-3.5 h-3.5 text-[#3B82F6] dark:text-[#4DA8FF] shrink-0" />
                 <span>EQ</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsDark((prev) => !prev)}
-                className="h-[36px] w-[36px] rounded-[10px] bg-[#FFFFFF] dark:bg-[#16181C] text-[#0F172A] dark:text-[#F8FAFC] border border-[#E2E8F0] dark:border-[#2A2D34] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                className="h-[34px] w-[34px] sm:h-[36px] sm:w-[36px] rounded-[10px] bg-[#FFFFFF] dark:bg-[#16181C] text-[#0F172A] dark:text-[#F8FAFC] border border-[#E2E8F0] dark:border-[#2A2D34] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
                 aria-label={isDark ? 'Modo Día' : 'Modo Noche'}
                 title={isDark ? 'Modo Día' : 'Modo Noche'}
               >
@@ -668,17 +650,17 @@ export default function App() {
                 onClick={() =>
                   setCarDriveView((prev) => (prev === 'player' ? 'stations' : 'player'))
                 }
-                className="h-[36px] px-3 rounded-[10px] bg-[#3B82F6] hover:bg-[#2563EB] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-[34px] sm:h-[36px] w-[104px] sm:w-[116px] rounded-[10px] bg-[#4DA8FF] hover:bg-[#3B82F6] text-[#0F172A] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {carDriveView === 'player' ? (
                   <>
-                    <ListMusic className="w-3.5 h-3.5" />
-                    <span>☰ Emisoras</span>
+                    <ListMusic className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
+                    <span>Emisoras</span>
                   </>
                 ) : (
                   <>
-                    <Play className="w-3.5 h-3.5 fill-white" />
-                    <span>▶ Reproductor</span>
+                    <Play className="w-3.5 h-3.5 fill-[#0F172A] shrink-0" />
+                    <span>Player</span>
                   </>
                 )}
               </button>
