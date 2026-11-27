@@ -21,7 +21,6 @@ const PRESET_NAMES: Exclude<EQPresetName, 'Custom'>[] = [
 export const EqualizerDrawer: React.FC<EqualizerDrawerProps> = ({
   isOpen,
   eqSettings,
-  accentColor,
   onChangeEQ,
   onClose,
 }) => {
@@ -48,14 +47,14 @@ export const EqualizerDrawer: React.FC<EqualizerDrawerProps> = ({
   const formatDb = (val: number) => `${val > 0 ? `+${val}` : val} dB`;
 
   return (
-    <div className="border-t border-white/10 bg-slate-950/90 backdrop-blur-xl px-4 py-3 sm:px-6 transition-all">
+    <div className="border-t border-[#E2E8F0] dark:border-[#2A2D34] bg-[#FFFFFF] dark:bg-[#1C1E22] px-4 py-3 sm:px-6 transition-colors">
       <div className="max-w-7xl mx-auto flex flex-col gap-3">
         {/* Top Row: Title + Instant EQ Presets + Close button */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Sliders className="w-4 h-4 text-slate-300" />
-            <span className="text-xs font-semibold tracking-wide text-slate-200">
-              Ecualizador DSP 3 Bandas
+            <Sliders className="w-4 h-4 text-[#3B82F6] dark:text-[#4DA8FF]" />
+            <span className="text-xs font-semibold tracking-wide text-[#0F172A] dark:text-[#F8FAFC]">
+              Ecualizador DSP 3 Bandas (3B)
             </span>
           </div>
 
@@ -67,16 +66,11 @@ export const EqualizerDrawer: React.FC<EqualizerDrawerProps> = ({
                   key={preset}
                   type="button"
                   onClick={() => handleSelectPreset(preset)}
-                  className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`px-3 h-[34px] text-xs font-semibold rounded-[10px] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isSelected
-                      ? 'text-slate-950 font-semibold border-transparent shadow-sm'
-                      : 'bg-slate-900/90 text-slate-300 border-white/10 hover:bg-slate-800 hover:text-white'
+                      ? 'bg-[#EFF6FF] dark:bg-[#3B82F6]/20 text-[#3B82F6] dark:text-[#4DA8FF] border-[#93C5FD] dark:border-[#3B82F6]'
+                      : 'bg-[#FFFFFF] dark:bg-[#16181C] text-[#475569] dark:text-[#94A3B8] border-[#E2E8F0] dark:border-[#2A2D34] hover:text-[#0F172A] dark:hover:text-[#F8FAFC]'
                   }`}
-                  style={
-                    isSelected
-                      ? { backgroundColor: accentColor, borderColor: accentColor }
-                      : undefined
-                  }
                 >
                   {preset}
                 </button>
@@ -86,7 +80,7 @@ export const EqualizerDrawer: React.FC<EqualizerDrawerProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="ml-1 px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg bg-slate-900/90 text-slate-300 border border-white/10 hover:bg-slate-800 hover:text-white flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+              className="ml-1 px-3 h-[34px] text-xs font-semibold rounded-[10px] bg-[#FFFFFF] dark:bg-[#16181C] text-[#475569] dark:text-[#94A3B8] border border-[#E2E8F0] dark:border-[#2A2D34] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
               aria-label="Cerrar ecualizador"
             >
               <span>Cerrar</span>
@@ -96,14 +90,14 @@ export const EqualizerDrawer: React.FC<EqualizerDrawerProps> = ({
         </div>
 
         {/* 3 Band Sliders: Graves 100Hz, Medios 1kHz, Agudos 8kHz */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-6 pt-1">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-5 pt-1">
           {/* Graves 100Hz */}
-          <div className="bg-slate-900/60 border border-white/10 rounded-xl px-3.5 py-2.5 flex flex-col gap-1.5">
+          <div className="bg-[#F4F6F9] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-xl px-3.5 py-2.5 flex flex-col gap-1.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-slate-300">
-                Graves <span className="font-mono text-slate-400">100Hz</span>
+              <span className="font-medium text-[#0F172A] dark:text-[#F8FAFC]">
+                Graves <span className="font-mono text-[#475569] dark:text-[#94A3B8]">100Hz</span>
               </span>
-              <span className="font-mono font-semibold text-white">
+              <span className="font-mono font-semibold text-[#3B82F6] dark:text-[#4DA8FF]">
                 {formatDb(eqSettings.low)}
               </span>
             </div>
@@ -115,20 +109,18 @@ export const EqualizerDrawer: React.FC<EqualizerDrawerProps> = ({
               value={eqSettings.low}
               onChange={(e) => handleBandChange('low', Number(e.target.value))}
               className="monostream-slider w-full h-6"
-              style={{
-                accentColor,
-              }}
+              style={{ accentColor: '#3B82F6' }}
               aria-label="Ecualizador Graves 100Hz"
             />
           </div>
 
           {/* Medios 1kHz */}
-          <div className="bg-slate-900/60 border border-white/10 rounded-xl px-3.5 py-2.5 flex flex-col gap-1.5">
+          <div className="bg-[#F4F6F9] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-xl px-3.5 py-2.5 flex flex-col gap-1.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-slate-300">
-                Medios <span className="font-mono text-slate-400">1kHz</span>
+              <span className="font-medium text-[#0F172A] dark:text-[#F8FAFC]">
+                Medios <span className="font-mono text-[#475569] dark:text-[#94A3B8]">1kHz</span>
               </span>
-              <span className="font-mono font-semibold text-white">
+              <span className="font-mono font-semibold text-[#3B82F6] dark:text-[#4DA8FF]">
                 {formatDb(eqSettings.mid)}
               </span>
             </div>
@@ -140,20 +132,18 @@ export const EqualizerDrawer: React.FC<EqualizerDrawerProps> = ({
               value={eqSettings.mid}
               onChange={(e) => handleBandChange('mid', Number(e.target.value))}
               className="monostream-slider w-full h-6"
-              style={{
-                accentColor,
-              }}
+              style={{ accentColor: '#3B82F6' }}
               aria-label="Ecualizador Medios 1kHz"
             />
           </div>
 
           {/* Agudos 8kHz */}
-          <div className="bg-slate-900/60 border border-white/10 rounded-xl px-3.5 py-2.5 flex flex-col gap-1.5">
+          <div className="bg-[#F4F6F9] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-xl px-3.5 py-2.5 flex flex-col gap-1.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-slate-300">
-                Agudos <span className="font-mono text-slate-400">8kHz</span>
+              <span className="font-medium text-[#0F172A] dark:text-[#F8FAFC]">
+                Agudos <span className="font-mono text-[#475569] dark:text-[#94A3B8]">8kHz</span>
               </span>
-              <span className="font-mono font-semibold text-white">
+              <span className="font-mono font-semibold text-[#3B82F6] dark:text-[#4DA8FF]">
                 {formatDb(eqSettings.high)}
               </span>
             </div>
@@ -165,9 +155,7 @@ export const EqualizerDrawer: React.FC<EqualizerDrawerProps> = ({
               value={eqSettings.high}
               onChange={(e) => handleBandChange('high', Number(e.target.value))}
               className="monostream-slider w-full h-6"
-              style={{
-                accentColor,
-              }}
+              style={{ accentColor: '#3B82F6' }}
               aria-label="Ecualizador Agudos 8kHz"
             />
           </div>

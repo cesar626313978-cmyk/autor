@@ -29,7 +29,7 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
   const [subtitle, setSubtitle] = useState('');
   const [initials, setInitials] = useState('');
   const [streamUrl, setStreamUrl] = useState('');
-  const [color, setColor] = useState('#f59e0b');
+  const [color, setColor] = useState('#3B82F6');
 
   useEffect(() => {
     if (preset) {
@@ -117,14 +117,14 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-editor-title"
     >
-      <div className="w-full max-w-4xl bg-slate-900/95 border border-white/15 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]">
+      <div className="w-full max-w-4xl bg-[#FFFFFF] dark:bg-[#1C1E22] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]">
         {/* Modal Header */}
-        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-slate-950/60 shrink-0">
+        <div className="px-5 py-4 border-b border-[#E2E8F0] dark:border-[#2A2D34] flex items-center justify-between bg-[#F4F6F9] dark:bg-[#16181C] shrink-0">
           <div className="flex items-center gap-3">
             <PresetAvatarSvg
               initials={initials || 'FM'}
@@ -134,10 +134,13 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
               isActive
             />
             <div>
-              <h2 id="modal-editor-title" className="text-base sm:text-lg font-bold text-white">
+              <h2
+                id="modal-editor-title"
+                className="text-base sm:text-lg font-bold text-[#0F172A] dark:text-[#F8FAFC]"
+              >
                 Configurar Botón #{preset.numberLabel}
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#475569] dark:text-[#94A3B8]">
                 Busca entre +35.000 emisoras globales o personaliza manualmente el canal
               </p>
             </div>
@@ -146,7 +149,7 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-w-[44px] min-h-[44px] rounded-xl bg-slate-800/80 text-slate-300 hover:text-white hover:bg-slate-700 flex items-center justify-center transition-colors cursor-pointer"
+            className="min-w-[40px] min-h-[40px] rounded-[10px] bg-[#FFFFFF] dark:bg-[#1C1E22] border border-[#E2E8F0] dark:border-[#2A2D34] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] flex items-center justify-center transition-colors cursor-pointer"
             aria-label="Cerrar editor"
           >
             <X className="w-5 h-5" />
@@ -158,27 +161,27 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
           {/* Paso 1: Buscador Global Radio Browser (+35.000 Emisoras) */}
           <div className="lg:col-span-7 flex flex-col gap-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-                <Globe className="w-3.5 h-3.5 text-amber-400" />
+              <span className="text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC] flex items-center gap-1.5">
+                <Globe className="w-3.5 h-3.5 text-[#3B82F6] dark:text-[#4DA8FF]" />
                 1. Buscador en Tiempo Real (Radio Browser API)
               </span>
-              <span className="text-xs font-mono text-slate-400">
+              <span className="text-xs font-mono text-[#475569] dark:text-[#94A3B8]">
                 {results.length} resultados
               </span>
             </div>
 
             {/* Search Input */}
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-[#475569] dark:text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Buscar artista, grupo o emisora (ej. Queen, Julio Iglesias, Rock...)"
-                className="w-full h-11 pl-10 pr-10 rounded-xl bg-slate-950/90 border border-white/15 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
+                className="w-full h-11 pl-10 pr-10 rounded-xl bg-[#F4F6F9] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] text-sm text-[#0F172A] dark:text-[#F8FAFC] placeholder:text-[#475569]/70 dark:placeholder:text-[#94A3B8]/70 focus:outline-none focus:border-[#3B82F6]"
               />
               {isSearching && (
-                <Loader2 className="w-4 h-4 text-amber-400 animate-spin absolute right-3.5 top-1/2 -translate-y-1/2" />
+                <Loader2 className="w-4 h-4 text-[#3B82F6] animate-spin absolute right-3.5 top-1/2 -translate-y-1/2" />
               )}
             </div>
 
@@ -194,8 +197,8 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
                   }}
                   className={`px-2.5 py-1 min-h-[32px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     searchQuery.toLowerCase() === chip.toLowerCase()
-                      ? 'bg-amber-500/20 border-amber-500/60 text-amber-200'
-                      : 'bg-slate-950/60 border-white/10 text-slate-300 hover:bg-slate-800 hover:text-white'
+                      ? 'bg-[#EFF6FF] dark:bg-[#3B82F6]/20 border-[#93C5FD] dark:border-[#3B82F6] text-[#3B82F6] dark:text-[#4DA8FF]'
+                      : 'bg-[#F4F6F9] dark:bg-[#16181C] border-[#E2E8F0] dark:border-[#2A2D34] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC]'
                   }`}
                 >
                   {chip}
@@ -204,9 +207,9 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
             </div>
 
             {/* Results List */}
-            <div className="flex-1 min-h-[220px] max-h-[320px] overflow-y-auto custom-scrollbar rounded-xl border border-white/10 bg-slate-950/70 divide-y divide-white/5">
+            <div className="flex-1 min-h-[220px] max-h-[320px] overflow-y-auto custom-scrollbar rounded-xl border border-[#E2E8F0] dark:border-[#2A2D34] bg-[#F4F6F9] dark:bg-[#16181C] divide-y divide-[#E2E8F0] dark:divide-[#2A2D34]">
               {results.length === 0 && !isSearching ? (
-                <div className="p-8 text-center text-xs text-slate-400">
+                <div className="p-8 text-center text-xs text-[#475569] dark:text-[#94A3B8]">
                   No se encontraron emisoras para esa búsqueda. Prueba otro artista o género.
                 </div>
               ) : (
@@ -216,16 +219,16 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
                   return (
                     <div
                       key={station.stationuuid || station.name}
-                      className="p-3 flex items-center justify-between gap-3 hover:bg-white/[0.04] transition-colors"
+                      className="p-3 flex items-center justify-between gap-3 hover:bg-[#FFFFFF] dark:hover:bg-[#1C1E22] transition-colors"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <Radio className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <p className="text-sm font-semibold text-white truncate">
+                          <Radio className="w-3.5 h-3.5 text-[#3B82F6] dark:text-[#4DA8FF] shrink-0" />
+                          <p className="text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC] truncate">
                             {station.name}
                           </p>
                         </div>
-                        <p className="text-xs text-slate-400 truncate mt-0.5">
+                        <p className="text-xs text-[#475569] dark:text-[#94A3B8] truncate mt-0.5">
                           {station.country || 'Global'}
                           {station.bitrate ? ` · ${station.bitrate} kbps` : ''}
                           {station.codec ? ` · ${station.codec}` : ''}
@@ -236,10 +239,10 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
                       <button
                         type="button"
                         onClick={() => handleChooseStation(station)}
-                        className={`px-3.5 py-2 min-h-[38px] rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                        className={`px-3.5 py-2 min-h-[36px] rounded-[10px] text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                           isCurrentUrl
-                            ? 'bg-emerald-500 text-slate-950'
-                            : 'bg-slate-800 text-white hover:bg-amber-500 hover:text-slate-950'
+                            ? 'bg-emerald-500 text-white'
+                            : 'bg-[#3B82F6] hover:bg-[#2563EB] text-white'
                         }`}
                       >
                         {isCurrentUrl ? 'Elegida ✓' : 'Elegir'}
@@ -255,14 +258,14 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
           <form
             id="preset-editor-form"
             onSubmit={handleSubmit}
-            className="lg:col-span-5 flex flex-col gap-3.5 bg-slate-950/50 border border-white/10 rounded-xl p-4"
+            className="lg:col-span-5 flex flex-col gap-3.5 bg-[#F4F6F9] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-xl p-4"
           >
-            <span className="text-xs font-semibold text-slate-300">
+            <span className="text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
               2. Personalización del Botón #{preset.numberLabel}
             </span>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#475569] dark:text-[#94A3B8] mb-1">
                 Nombre del Botón (Título Principal Grande)
               </label>
               <input
@@ -277,12 +280,12 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
                   }
                 }}
                 placeholder="Ej. Julio Iglesias"
-                className="w-full h-10 px-3 rounded-lg bg-slate-900 border border-white/15 text-sm text-white focus:outline-none focus:border-amber-500"
+                className="w-full h-10 px-3 rounded-lg bg-[#FFFFFF] dark:bg-[#1C1E22] border border-[#E2E8F0] dark:border-[#2A2D34] text-sm text-[#0F172A] dark:text-[#F8FAFC] focus:outline-none focus:border-[#3B82F6]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#475569] dark:text-[#94A3B8] mb-1">
                 Emisora / Subtítulo (Texto pequeño inferior)
               </label>
               <input
@@ -292,13 +295,13 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
                 value={subtitle}
                 onChange={(e) => setSubtitle(e.target.value)}
                 placeholder="Ej. Julio Eterno FM • España"
-                className="w-full h-10 px-3 rounded-lg bg-slate-900 border border-white/15 text-sm text-white focus:outline-none focus:border-amber-500"
+                className="w-full h-10 px-3 rounded-lg bg-[#FFFFFF] dark:bg-[#1C1E22] border border-[#E2E8F0] dark:border-[#2A2D34] text-sm text-[#0F172A] dark:text-[#F8FAFC] focus:outline-none focus:border-[#3B82F6]"
               />
             </div>
 
             <div className="grid grid-cols-3 gap-3">
               <div className="col-span-1">
-                <label className="block text-xs font-medium text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-[#475569] dark:text-[#94A3B8] mb-1">
                   Siglas (2-3)
                 </label>
                 <input
@@ -307,15 +310,15 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
                   maxLength={3}
                   value={initials}
                   onChange={(e) => setInitials(e.target.value.toUpperCase())}
-                  className="w-full h-10 px-3 rounded-lg bg-slate-900 border border-white/15 text-sm font-mono font-bold text-center text-white uppercase focus:outline-none focus:border-amber-500"
+                  className="w-full h-10 px-3 rounded-lg bg-[#FFFFFF] dark:bg-[#1C1E22] border border-[#E2E8F0] dark:border-[#2A2D34] text-sm font-mono font-bold text-center text-[#0F172A] dark:text-[#F8FAFC] uppercase focus:outline-none focus:border-[#3B82F6]"
                 />
               </div>
 
               <div className="col-span-2">
-                <label className="block text-xs font-medium text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-[#475569] dark:text-[#94A3B8] mb-1">
                   Color Temático (7 Acentos)
                 </label>
-                <div className="flex items-center justify-between gap-1.5 h-10 px-2 rounded-lg bg-slate-900 border border-white/15">
+                <div className="flex items-center justify-between gap-1.5 h-10 px-2 rounded-lg bg-[#FFFFFF] dark:bg-[#1C1E22] border border-[#E2E8F0] dark:border-[#2A2D34]">
                   {EDITOR_THEME_COLORS.map((c) => {
                     const selected = color.toLowerCase() === c.hex.toLowerCase();
                     return (
@@ -327,11 +330,11 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
                         className="w-6 h-6 rounded-full flex items-center justify-center transition-transform hover:scale-110 cursor-pointer"
                         style={{
                           backgroundColor: c.hex,
-                          boxShadow: selected ? `0 0 0 2px #0f172a, 0 0 0 4px ${c.hex}` : 'none',
+                          boxShadow: selected ? `0 0 0 2px #1C1E22, 0 0 0 4px ${c.hex}` : 'none',
                         }}
                         aria-label={`Color ${c.name}`}
                       >
-                        {selected && <Check className="w-3.5 h-3.5 text-slate-950 stroke-[3]" />}
+                        {selected && <Check className="w-3.5 h-3.5 text-white stroke-[3]" />}
                       </button>
                     );
                   })}
@@ -340,7 +343,7 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#475569] dark:text-[#94A3B8] mb-1">
                 URL del Stream de Audio (HTTPS MP3/AAC/OGG)
               </label>
               <input
@@ -349,13 +352,13 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
                 value={streamUrl}
                 onChange={(e) => setStreamUrl(e.target.value)}
                 placeholder="https://..."
-                className="w-full h-10 px-3 rounded-lg bg-slate-900 border border-white/15 text-xs font-mono text-slate-200 focus:outline-none focus:border-amber-500"
+                className="w-full h-10 px-3 rounded-lg bg-[#FFFFFF] dark:bg-[#1C1E22] border border-[#E2E8F0] dark:border-[#2A2D34] text-xs font-mono text-[#0F172A] dark:text-[#F8FAFC] focus:outline-none focus:border-[#3B82F6]"
               />
             </div>
 
             {/* Live Card Preview */}
             <div className="mt-auto pt-2">
-              <div className="p-3 rounded-xl border border-white/10 bg-slate-900/90 flex items-center gap-3">
+              <div className="p-3 rounded-xl border border-[#E2E8F0] dark:border-[#2A2D34] bg-[#FFFFFF] dark:bg-[#1C1E22] flex items-center gap-3">
                 <PresetAvatarSvg
                   initials={initials || 'FM'}
                   color={color}
@@ -364,10 +367,10 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
                   isActive
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold text-white truncate">
+                  <p className="text-sm font-bold text-[#0F172A] dark:text-[#F8FAFC] truncate">
                     {name || `Botón #${preset.numberLabel}`}
                   </p>
-                  <p className="text-xs text-slate-400 truncate">
+                  <p className="text-xs text-[#475569] dark:text-[#94A3B8] truncate">
                     {subtitle || 'Subtítulo de la emisora'}
                   </p>
                 </div>
@@ -377,19 +380,18 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="px-5 py-3.5 border-t border-white/10 bg-slate-950/80 flex items-center justify-end gap-3 shrink-0">
+        <div className="px-5 py-3.5 border-t border-[#E2E8F0] dark:border-[#2A2D34] bg-[#F4F6F9] dark:bg-[#16181C] flex items-center justify-end gap-3 shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2.5 min-h-[44px] rounded-xl bg-slate-800 text-slate-300 hover:text-white text-xs font-semibold transition-colors cursor-pointer"
+            className="px-4 h-[38px] rounded-[10px] bg-[#FFFFFF] dark:bg-[#1C1E22] border border-[#E2E8F0] dark:border-[#2A2D34] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] text-xs font-semibold transition-colors cursor-pointer"
           >
             Cancelar
           </button>
           <button
             type="submit"
             form="preset-editor-form"
-            className="px-5 py-2.5 min-h-[44px] rounded-xl text-slate-950 text-xs font-bold shadow-lg transition-transform active:scale-95 cursor-pointer"
-            style={{ backgroundColor: color }}
+            className="px-5 h-[38px] rounded-[10px] bg-[#3B82F6] hover:bg-[#2563EB] text-white text-xs font-bold shadow-md transition-transform active:scale-95 cursor-pointer"
           >
             Guardar en Botón #{preset.numberLabel}
           </button>
