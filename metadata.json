@@ -1,0 +1,6 @@
+{
+  "name": "MonoStream Radio",
+  "description": "Reproductor de radio online monotemático y sin publicidad con 20 botones programables dedicados a artistas legendarios, ecualizador DSP de 3 bandas y Modo Coche.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
