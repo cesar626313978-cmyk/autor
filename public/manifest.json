@@ -1,0 +1,10 @@
+{
+  "name": "MonoStream Radio",
+  "short_name": "MonoStream",
+  "description": "Reproductor de radio online monotemático y sin publicidad con 20 botones programables dedicados a artistas legendarios.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#121316",
+  "theme_color": "#121316"
+}

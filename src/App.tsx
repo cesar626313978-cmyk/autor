@@ -43,6 +43,9 @@ const STORAGE_KEYS = {
   THEME: 'audiocar_theme_v1',
 };
 
+const PANORAMIC_MEDIA_QUERY =
+  '(min-width: 1024px), ((orientation: landscape) and (min-width: 740px) and (min-height: 480px))';
+
 export default function App() {
   // Unified AudioCar Day/Night Theme State (defaults to Night Mode #121316)
   const [isDark, setIsDark] = useState<boolean>(() => {
@@ -68,47 +71,60 @@ export default function App() {
     }
   }, [isDark]);
 
-  // 1. Reactive Tesla Model 3 Automatic Car Drive Mode (< 1024px split screen when shifting into Drive)
-  const [isCarDriveMode, setIsCarDriveMode] = useState<boolean>(() => {
+  // 1. Reactive Viewport Detection:
+  // - Panoramic View (isPanoramicLayout): true when (min-width: 1024px) OR ((orientation: landscape) and (min-width: 740px) and (min-height: 480px))
+  // - Tablet Landscape (740px - 1023px): uses the 2-column panoramic layout (artists left + player right) AND keeps the compact header so buttons never overflow.
+  // - Narrow Tesla Drive / Phone (< 1024px and not tablet landscape): activates single-view Automatic Car Drive Mode (isCarDriveMode).
+  const [isPanoramicLayout, setIsPanoramicLayout] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      return window.matchMedia(PANORAMIC_MEDIA_QUERY).matches;
+    }
+    return true;
+  });
+
+  const [isCompactHeaderRange, setIsCompactHeaderRange] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
       return window.innerWidth < 1024;
     }
     return false;
   });
 
+  const isCarDriveMode = !isPanoramicLayout;
+  const isTabletLandscape = isPanoramicLayout && isCompactHeaderRange;
+
   // Active view inside Automatic Car Drive Mode: 'player' (Giant Player) or 'stations' (Touch Station List)
   const [carDriveView, setCarDriveView] = useState<'player' | 'stations'>('player');
 
   useEffect(() => {
-    const mql = window.matchMedia('(max-width: 1023px)');
+    const panoramicMql = window.matchMedia(PANORAMIC_MEDIA_QUERY);
+    const compactHeaderMql = window.matchMedia('(max-width: 1023px)');
 
-    const handleViewportChange = (e: MediaQueryListEvent | MediaQueryList) => {
-      const isNarrow = e.matches;
-      setIsCarDriveMode(isNarrow);
-      if (isNarrow) {
-        // Default to Giant Player immediately upon entering Tesla Drive split screen
-        setCarDriveView('player');
-      }
-    };
+    const evaluateViewport = () => {
+      const panoramic = panoramicMql.matches;
+      const compactHeader = compactHeaderMql.matches;
 
-    handleViewportChange(mql);
-
-    const onResize = () => {
-      const narrow = window.innerWidth < 1024;
-      setIsCarDriveMode((prev) => {
-        if (!prev && narrow) {
+      setIsPanoramicLayout((prevPanoramic) => {
+        if (prevPanoramic && !panoramic) {
+          // Switched into narrow Tesla Drive / Phone mode -> show Giant Player first
           setCarDriveView('player');
         }
-        return narrow;
+        return panoramic;
       });
+      setIsCompactHeaderRange(compactHeader);
     };
 
-    mql.addEventListener('change', handleViewportChange);
-    window.addEventListener('resize', onResize);
+    evaluateViewport();
+
+    panoramicMql.addEventListener('change', evaluateViewport);
+    compactHeaderMql.addEventListener('change', evaluateViewport);
+    window.addEventListener('resize', evaluateViewport);
+    window.addEventListener('orientationchange', evaluateViewport);
 
     return () => {
-      mql.removeEventListener('change', handleViewportChange);
-      window.removeEventListener('resize', onResize);
+      panoramicMql.removeEventListener('change', evaluateViewport);
+      compactHeaderMql.removeEventListener('change', evaluateViewport);
+      window.removeEventListener('resize', evaluateViewport);
+      window.removeEventListener('orientationchange', evaluateViewport);
     };
   }, []);
 
@@ -582,18 +598,16 @@ export default function App() {
   return (
     <div className="relative h-[100dvh] w-screen overflow-hidden bg-[#F4F6F9] dark:bg-[#121316] text-[#0F172A] dark:text-[#F8FAFC] flex flex-col select-none transition-colors duration-200">
       {/* ==========================================================================
-          CABECERA SUPERIOR (64px)
-          - En Modo Coche Automático (isCarDriveMode === true, < 1024px):
-            1 sola fila compacta sin desbordamiento (overflow-hidden):
-            Izquierda: Logo + "Radio"
-            Centro: [Inicio] + [VIVO]
-            Derecha: [EQ] + [Día/Noche] + [#3B82F6 ☰ Emisoras / ▶ Reproductor]
-          - En Escritorio / Pantalla Completa (>= 1024px):
-            Cabecera completa AudioCar + Reproductor Principal Fijo
+          CABECERA SUPERIOR
+          - Si window.innerWidth < 1024px (isCompactHeaderRange === true, incluye
+            Modo Coche estrecho del Tesla, Móvil y Tablet Horizontal 740px-1023px):
+            Usa la cabecera compacta en una sola fila sin desbordamiento por la derecha.
+          - Si window.innerWidth >= 1024px:
+            Usa la cabecera amplia de escritorio + Reproductor Principal Fijo superior.
       ========================================================================== */}
       <header className="relative z-20 shrink-0 bg-[#FFFFFF] dark:bg-[#1C1E22] border-b border-[#E2E8F0] dark:border-[#2A2D34] shadow-sm transition-colors duration-200">
-        {isCarDriveMode ? (
-          /* CABECERA COMPACTA MODO COCHE / MÓVIL (< 1024px) - Encaje perfecto en móvil y anchura idéntica sin saltos */
+        {isCompactHeaderRange ? (
+          /* CABECERA COMPACTA (< 1024px: Móvil, Modo Coche Tesla y Tablet Horizontal 740px-1023px) */
           <div className="w-full h-[56px] sm:h-[64px] px-2.5 sm:px-4 flex items-center justify-between gap-1.5 overflow-hidden">
             {/* Izquierda: Logo + texto Radio + Botón [Inicio] */}
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 min-w-0">
@@ -615,7 +629,7 @@ export default function App() {
               </a>
             </div>
 
-            {/* Derecha: Botón [EQ], botón [Día/Noche] y botón azul de ancho fijo idéntico en ambas vistas */}
+            {/* Derecha: Botón [EQ], botón [Día/Noche] y (en modo coche/móvil estrecho) botón azul de ancho fijo */}
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
@@ -645,25 +659,40 @@ export default function App() {
                 )}
               </button>
 
-              <button
-                type="button"
-                onClick={() =>
-                  setCarDriveView((prev) => (prev === 'player' ? 'stations' : 'player'))
-                }
-                className="h-[34px] sm:h-[36px] w-[104px] sm:w-[116px] rounded-[10px] bg-[#4DA8FF] hover:bg-[#3B82F6] text-[#0F172A] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                {carDriveView === 'player' ? (
-                  <>
-                    <ListMusic className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
-                    <span>Emisoras</span>
-                  </>
-                ) : (
-                  <>
-                    <Play className="w-3.5 h-3.5 fill-[#0F172A] shrink-0" />
-                    <span>Player</span>
-                  </>
-                )}
-              </button>
+              {isCarDriveMode ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCarDriveView((prev) => (prev === 'player' ? 'stations' : 'player'))
+                  }
+                  className="h-[34px] sm:h-[36px] w-[104px] sm:w-[116px] rounded-[10px] bg-[#4DA8FF] hover:bg-[#3B82F6] text-[#0F172A] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {carDriveView === 'player' ? (
+                    <>
+                      <ListMusic className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
+                      <span>Emisoras</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-3.5 h-3.5 fill-[#0F172A] shrink-0" />
+                      <span>Player</span>
+                    </>
+                  )}
+                </button>
+              ) : (
+                /* En Tablet Horizontal (740px-1023px): Avatar compacto del artista activo + botón Drive sin desbordar */
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setIsCarModeOpen(true)}
+                    className="h-[34px] sm:h-[36px] px-2.5 rounded-[10px] bg-[#FFFFFF] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] text-[#0F172A] dark:text-[#F8FAFC] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                    title="Abrir Modo Coche a pantalla completa"
+                  >
+                    <Car className="w-3.5 h-3.5 text-[#3B82F6] dark:text-[#4DA8FF] shrink-0" />
+                    <span>Drive</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         ) : (
@@ -898,7 +927,7 @@ export default function App() {
           </>
         )}
 
-        {/* Cajón Desplegable del Ecualizador (Disponible tanto en Modo Coche como Escritorio) */}
+        {/* Cajón Desplegable del Ecualizador (Disponible en todos los modos) */}
         <EqualizerDrawer
           isOpen={isEqOpen}
           eqSettings={eqSettings}
@@ -910,17 +939,15 @@ export default function App() {
 
       {/* ==========================================================================
           CUERPO PRINCIPAL
-          - En Modo Coche Automático (isCarDriveMode === true, < 1024px):
-            Vista única a pantalla completa (calc(100dvh - 64px) sin scroll doble):
-            1. 'player': Reproductor Gigante de Conducción (Avatar XL, Título grande,
-               espectro bicolor compacto, Anterior, Play/Pausa 84x84px, Siguiente y Volumen)
-            2. 'stations': Listado táctil de 20 emisoras con botones grandes (min-height: 64px)
-               que al tocarse sintonizan y regresan automáticamente al Reproductor Gigante.
-          - En Escritorio (>= 1024px):
-            Parrilla de 20 botones con scroll independiente.
+          1. Modo Coche Automático / Móvil Estrecho (isCarDriveMode === true):
+             Vista única a pantalla completa (Reproductor Gigante o Lista de Emisoras).
+          2. Tablet en Horizontal (isTabletLandscape === true, 740px-1023px landscape >= 480px alto):
+             Vista Panorámica de 2 Columnas (Artistas a la izquierda + Reproductor a la derecha).
+          3. Escritorio / Pantalla Completa (>= 1024px):
+             Parrilla de 20 canales debajo del reproductor fijo superior.
       ========================================================================== */}
       {isCarDriveMode ? (
-        <main className="relative z-10 flex-1 h-[calc(100dvh-64px)] min-h-0 overflow-hidden">
+        <main className="relative z-10 flex-1 h-[calc(100dvh-56px)] sm:h-[calc(100dvh-64px)] min-h-0 overflow-hidden">
           {carDriveView === 'player' ? (
             /* VISTA 1 EN MODO COCHE AUTOMÁTICO: REPRODUCTOR GIGANTE SIN SCROLL DOBLE */
             <div className="h-full w-full max-w-2xl mx-auto px-4 py-3 flex flex-col justify-between gap-2 overflow-hidden">
@@ -1006,7 +1033,7 @@ export default function App() {
                   </button>
                 </div>
 
-                {/* Barra de Volumen + Acceso Rápido a Lista de Emisoras */}
+                {/* Barra de Volumen */}
                 <div className="flex items-center gap-3 bg-[#FFFFFF] dark:bg-[#1C1E22] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-2xl px-3.5 py-2.5">
                   <button
                     type="button"
@@ -1122,6 +1149,210 @@ export default function App() {
               </div>
             </div>
           )}
+        </main>
+      ) : isTabletLandscape ? (
+        /* VISTA PANORÁMICA DE 2 COLUMNAS EN TABLET HORIZONTAL (740px - 1023px, landscape, min-height 480px)
+           Izquierda: Explorador de 20 Artistas con scroll propio
+           Derecha: Reproductor Principal completo */
+        <main className="relative z-10 flex-1 min-h-0 grid grid-cols-12 overflow-hidden">
+          {/* Columna Izquierda (7 cols): Explorador de 20 Artistas */}
+          <div className="col-span-7 h-full min-h-0 overflow-y-auto custom-scrollbar p-3.5 border-r border-[#E2E8F0] dark:border-[#2A2D34]">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <span className="text-xs font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+                20 Canales Dedicados
+              </span>
+              <div className="flex items-center gap-1.5">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={handleImportJson}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={handleExportJson}
+                  className="px-2.5 h-[30px] rounded-lg bg-[#FFFFFF] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] text-[11px] font-medium text-[#475569] dark:text-[#94A3B8] flex items-center gap-1 cursor-pointer"
+                >
+                  <Download className="w-3 h-3" />
+                  <span>Exportar</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="px-2.5 h-[30px] rounded-lg bg-[#FFFFFF] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] text-[11px] font-medium text-[#475569] dark:text-[#94A3B8] flex items-center gap-1 cursor-pointer"
+                >
+                  <Upload className="w-3 h-3" />
+                  <span>Importar</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRestoreDefaults}
+                  className="px-2.5 h-[30px] rounded-lg bg-[#FFFFFF] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] text-[11px] font-medium text-[#475569] dark:text-[#94A3B8] flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>{confirmRestorePending ? 'Confirmar' : 'Restaurar'}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 pb-4">
+              {presets.map((preset) => {
+                const isSelected = preset.id === activePreset.id;
+                const isPresetPlaying = isSelected && isPlaying;
+
+                return (
+                  <div
+                    key={preset.id}
+                    onClick={() => handleSelectPreset(preset)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleSelectPreset(preset);
+                      }
+                    }}
+                    className={`rounded-xl p-2.5 transition-all flex items-center justify-between gap-2.5 cursor-pointer border ${
+                      isSelected
+                        ? 'bg-[#EFF6FF] dark:bg-[#1C1E22] border-[#93C5FD] dark:border-[#4DA8FF] shadow-sm'
+                        : 'bg-[#FFFFFF] dark:bg-[#16181C] border-[#E2E8F0] dark:border-[#2A2D34]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      <PresetAvatarSvg
+                        initials={preset.initials}
+                        color={preset.color}
+                        numberLabel={preset.numberLabel}
+                        size="sm"
+                        isActive={isSelected}
+                        isPlaying={isPresetPlaying}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                          {preset.name}
+                        </p>
+                        <p className="text-[11px] text-[#475569] dark:text-[#94A3B8] truncate">
+                          {preset.subtitle}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditingPreset(preset);
+                      }}
+                      className="min-w-[32px] min-h-[32px] rounded-lg bg-[#F4F6F9] dark:bg-[#1C1E22] border border-[#E2E8F0] dark:border-[#2A2D34] text-[#475569] dark:text-[#94A3B8] flex items-center justify-center shrink-0 cursor-pointer"
+                      aria-label={`Editar ${preset.name}`}
+                    >
+                      <Pencil className="w-3 h-3" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Columna Derecha (5 cols): Reproductor Principal en Tablet Horizontal */}
+          <div className="col-span-5 h-full min-h-0 p-4 flex flex-col justify-between bg-[#FFFFFF] dark:bg-[#1C1E22] overflow-hidden">
+            <div className="flex flex-col items-center text-center gap-2 my-auto">
+              <PresetAvatarSvg
+                initials={activePreset.initials}
+                color={activePreset.color}
+                numberLabel={activePreset.numberLabel}
+                size="lg"
+                isActive
+                isPlaying={isPlaying}
+              />
+              <div className="min-w-0 max-w-full px-2">
+                <span className="font-mono text-[11px] font-bold text-[#3B82F6] dark:text-[#4DA8FF]">
+                  CANAL #{activePreset.numberLabel} · {isPlaying ? 'EN VIVO' : 'STANDBY'}
+                </span>
+                <h1 className="text-xl font-extrabold text-[#0F172A] dark:text-[#F8FAFC] truncate mt-0.5">
+                  {activePreset.name}
+                </h1>
+                <p className="text-xs text-[#475569] dark:text-[#94A3B8] truncate">
+                  {activePreset.subtitle}
+                </p>
+              </div>
+            </div>
+
+            <div className="w-full bg-[#F4F6F9] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-xl px-3 py-2 shrink-0">
+              <SpectrumVisualizer
+                engine={engineRef.current}
+                accentColor={activePreset.color}
+                isPlaying={isPlaying}
+                isDark={isDark}
+                className="w-full h-10"
+                barCount={28}
+              />
+            </div>
+
+            <div className="flex flex-col gap-2.5 shrink-0">
+              <div className="flex items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={handlePrevPreset}
+                  className="h-[52px] flex-1 rounded-xl bg-[#F4F6F9] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] text-[#0F172A] dark:text-[#F8FAFC] flex items-center justify-center gap-1.5 text-xs font-bold active:scale-95 transition-transform cursor-pointer"
+                >
+                  <SkipBack className="w-5 h-5" />
+                  <span>Anterior</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleTogglePlay}
+                  className="w-[64px] h-[64px] rounded-2xl bg-[#3B82F6] hover:bg-[#2563EB] text-white flex items-center justify-center shadow-md active:scale-95 transition-transform shrink-0 cursor-pointer"
+                >
+                  {isPlaying ? (
+                    <Pause className="w-7 h-7 fill-white" />
+                  ) : (
+                    <Play className="w-7 h-7 fill-white ml-0.5" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleNextPreset}
+                  className="h-[52px] flex-1 rounded-xl bg-[#F4F6F9] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] text-[#0F172A] dark:text-[#F8FAFC] flex items-center justify-center gap-1.5 text-xs font-bold active:scale-95 transition-transform cursor-pointer"
+                >
+                  <span>Siguiente</span>
+                  <SkipForward className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2.5 bg-[#F4F6F9] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-xl px-3 py-1.5">
+                <button
+                  type="button"
+                  onClick={handleToggleMute}
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-[#0F172A] dark:text-[#F8FAFC] shrink-0 cursor-pointer"
+                >
+                  {isMuted || volume === 0 ? (
+                    <VolumeX className="w-4 h-4 text-[#EF4444]" />
+                  ) : (
+                    <Volume2 className="w-4 h-4 text-[#3B82F6] dark:text-[#4DA8FF]" />
+                  )}
+                </button>
+
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={isMuted ? 0 : volume}
+                  onChange={(e) => handleChangeVolume(Number(e.target.value))}
+                  className="monostream-slider flex-1 h-5"
+                  style={{ accentColor: '#3B82F6' }}
+                  aria-label="Volumen maestro"
+                />
+
+                <span className="font-mono text-xs font-bold text-[#0F172A] dark:text-[#F8FAFC] w-9 text-right shrink-0">
+                  {isMuted ? '0%' : `${volume}%`}
+                </span>
+              </div>
+            </div>
+          </div>
         </main>
       ) : (
         /* ZONA B EN ESCRITORIO (>= 1024px): PARRILLA DE 20 BOTONES CON SCROLL INDEPENDIENTE */
@@ -1266,7 +1497,7 @@ export default function App() {
         onSave={handleSavePreset}
       />
 
-      {/* Modo Coche Manual a Pantalla Completa (Para pantallas grandes >= 1024px) */}
+      {/* Modo Coche Manual a Pantalla Completa (Para pantallas grandes >= 1024px o Tablet Landscape) */}
       <CarModeOverlay
         isOpen={isCarModeOpen}
         presets={presets}
