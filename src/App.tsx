@@ -33,7 +33,7 @@ import {
 } from './types/radio';
 
 const STORAGE_KEYS = {
-  PRESETS: 'monostream_presets_v1',
+  PRESETS: 'monostream_presets_v2',
   ACTIVE_ID: 'monostream_active_id_v1',
   VOLUME: 'monostream_volume_v1',
   EQ: 'monostream_eq_v1',

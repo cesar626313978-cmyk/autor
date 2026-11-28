@@ -1,0 +1,483 @@
+{
+  "app": "MonoStream Radio",
+  "version": 1,
+  "exportedAt": "2026-11-28T20:31:35.272Z",
+  "activeId": 1,
+  "eqSettings": {
+    "low": 0,
+    "mid": 0,
+    "high": 0,
+    "presetName": "Flat"
+  },
+  "presets": [
+    {
+      "id": 1,
+      "numberLabel": "01",
+      "name": "Queen",
+      "subtitle": "Queen",
+      "initials": "QU",
+      "color": "#3b82f6",
+      "streamUrl": "https://stream.pcradio.ru/Queen-hi",
+      "searchQuery": "Queen",
+      "synthProfile": {
+        "tempo": 118,
+        "rootFreq": 220,
+        "scale": [
+          0,
+          4,
+          7,
+          11,
+          12,
+          16,
+          19
+        ],
+        "waveform": "sawtooth"
+      }
+    },
+    {
+      "id": 2,
+      "numberLabel": "02",
+      "name": "Julio Iglesias",
+      "subtitle": "Julio Iglesias",
+      "initials": "JI",
+      "color": "#3b82f6",
+      "streamUrl": "https://croonerradio_julioiglesias.ice.infomaniak.ch/croonerradio-julioiglesias-midfi.mp3",
+      "searchQuery": "Julio Iglesias",
+      "synthProfile": {
+        "tempo": 84,
+        "rootFreq": 196,
+        "scale": [
+          0,
+          3,
+          7,
+          10,
+          12,
+          15
+        ],
+        "waveform": "sine"
+      }
+    },
+    {
+      "id": 3,
+      "numberLabel": "03",
+      "name": "Frank Sinatra",
+      "subtitle": "TuneIn Frank Sinatra Radio • The United States Of America",
+      "initials": "FS",
+      "color": "#3b82f6",
+      "streamUrl": "https://streaming.exclusive.radio/er/franksinatra/icecast.audio",
+      "searchQuery": "Frank Sinatra",
+      "synthProfile": {
+        "tempo": 96,
+        "rootFreq": 174.61,
+        "scale": [
+          0,
+          4,
+          7,
+          9,
+          11,
+          14
+        ],
+        "waveform": "triangle"
+      }
+    },
+    {
+      "id": 4,
+      "numberLabel": "04",
+      "name": "U2",
+      "subtitle": "U2",
+      "initials": "U2",
+      "color": "#f59e0b",
+      "streamUrl": "https://eu2.fastcast4u.com/proxy/exitinte?mp=/;",
+      "searchQuery": "U2",
+      "synthProfile": {
+        "tempo": 126,
+        "rootFreq": 293.66,
+        "scale": [
+          0,
+          2,
+          7,
+          9,
+          12,
+          14
+        ],
+        "waveform": "triangle"
+      }
+    },
+    {
+      "id": 5,
+      "numberLabel": "05",
+      "name": "AC/DC",
+      "subtitle": "AC/DC • Australia",
+      "initials": "AC",
+      "color": "#3b82f6",
+      "streamUrl": "https://stream.pcradio.ru/ac_dc-hi",
+      "searchQuery": "AC/DC",
+      "synthProfile": {
+        "tempo": 132,
+        "rootFreq": 164.81,
+        "scale": [
+          0,
+          3,
+          5,
+          7,
+          10,
+          12
+        ],
+        "waveform": "sawtooth"
+      }
+    },
+    {
+      "id": 6,
+      "numberLabel": "06",
+      "name": "Pink Floyd",
+      "subtitle": "Pink Floyd •",
+      "initials": "PF",
+      "color": "#3b82f6",
+      "streamUrl": "https://stream.pcradio.ru/Pink_Floyd-hi",
+      "searchQuery": "Pink Floyd",
+      "synthProfile": {
+        "tempo": 72,
+        "rootFreq": 146.83,
+        "scale": [
+          0,
+          2,
+          3,
+          7,
+          9,
+          10,
+          12
+        ],
+        "waveform": "sine"
+      }
+    },
+    {
+      "id": 7,
+      "numberLabel": "07",
+      "name": "Nirvana",
+      "subtitle": "Nirvana",
+      "initials": "NI",
+      "color": "#f59e0b",
+      "streamUrl": "https://stream.pcradio.ru/Nirvana-hi",
+      "searchQuery": "Nirvana",
+      "synthProfile": {
+        "tempo": 122,
+        "rootFreq": 130.81,
+        "scale": [
+          0,
+          3,
+          7,
+          8,
+          10,
+          12,
+          15
+        ],
+        "waveform": "sawtooth"
+      }
+    },
+    {
+      "id": 8,
+      "numberLabel": "08",
+      "name": "The Beatles",
+      "subtitle": "The Beatles •",
+      "initials": "TB",
+      "color": "#10b981",
+      "streamUrl": "https://stream.pcradio.ru/The_Beatles-hi",
+      "searchQuery": "The Beatles",
+      "synthProfile": {
+        "tempo": 112,
+        "rootFreq": 261.63,
+        "scale": [
+          0,
+          4,
+          7,
+          9,
+          12,
+          16
+        ],
+        "waveform": "triangle"
+      }
+    },
+    {
+      "id": 9,
+      "numberLabel": "09",
+      "name": "Michael Jackson",
+      "subtitle": "Michael Jackson",
+      "initials": "MJ",
+      "color": "#ea580c",
+      "streamUrl": "https://icy.unitedradio.it/um2908.mp3",
+      "searchQuery": "Michael Jackson",
+      "synthProfile": {
+        "tempo": 117,
+        "rootFreq": 185,
+        "scale": [
+          0,
+          3,
+          5,
+          7,
+          10,
+          12,
+          15
+        ],
+        "waveform": "sawtooth"
+      }
+    },
+    {
+      "id": 10,
+      "numberLabel": "10",
+      "name": "Metallica",
+      "subtitle": "Metallica",
+      "initials": "ME",
+      "color": "#3b82f6",
+      "streamUrl": "https://stream.pcradio.ru/Metallica-hi",
+      "searchQuery": "Metallica",
+      "synthProfile": {
+        "tempo": 144,
+        "rootFreq": 164.81,
+        "scale": [
+          0,
+          1,
+          5,
+          6,
+          7,
+          8,
+          12
+        ],
+        "waveform": "sawtooth"
+      }
+    },
+    {
+      "id": 11,
+      "numberLabel": "11",
+      "name": "Exclusively Elvis Presley",
+      "subtitle": "Elvis Presley •",
+      "initials": "EE",
+      "color": "#3b82f6",
+      "streamUrl": "https://streaming.exclusive.radio/er/elvispresley/icecast.audio",
+      "searchQuery": "Exclusively Elvis Presley",
+      "synthProfile": {
+        "tempo": 108,
+        "rootFreq": 220,
+        "scale": [
+          0,
+          4,
+          7,
+          9,
+          10,
+          12
+        ],
+        "waveform": "triangle"
+      }
+    },
+    {
+      "id": 12,
+      "numberLabel": "12",
+      "name": "Madonna",
+      "subtitle": "Madonna",
+      "initials": "MA",
+      "color": "#e11d48",
+      "streamUrl": "https://srv01.gpmradio.ru/stream/pro/aac/64/128",
+      "searchQuery": "Madonna",
+      "synthProfile": {
+        "tempo": 120,
+        "rootFreq": 246.94,
+        "scale": [
+          0,
+          3,
+          7,
+          10,
+          12,
+          15
+        ],
+        "waveform": "sawtooth"
+      }
+    },
+    {
+      "id": 13,
+      "numberLabel": "13",
+      "name": "Rolling Stones",
+      "subtitle": "Rolling Stones •",
+      "initials": "RS",
+      "color": "#3b82f6",
+      "streamUrl": "https://streaming.exclusive.radio/er/rollingstones/icecast.audio",
+      "searchQuery": "Rolling Stones",
+      "synthProfile": {
+        "tempo": 98,
+        "rootFreq": 233.08,
+        "scale": [
+          0,
+          4,
+          7,
+          9,
+          12,
+          14
+        ],
+        "waveform": "triangle"
+      }
+    },
+    {
+      "id": 14,
+      "numberLabel": "14",
+      "name": "Led Zeppelin",
+      "subtitle": "Led Zeppelin •",
+      "initials": "LZ",
+      "color": "#3b82f6",
+      "streamUrl": "https://streaming.exclusive.radio/er-app/ledzeppelin/icecast.audio",
+      "searchQuery": "Led Zeppelin",
+      "synthProfile": {
+        "tempo": 102,
+        "rootFreq": 196,
+        "scale": [
+          0,
+          2,
+          4,
+          7,
+          9,
+          12
+        ],
+        "waveform": "triangle"
+      }
+    },
+    {
+      "id": 15,
+      "numberLabel": "15",
+      "name": "Elton John",
+      "subtitle": "Radio Elton John •",
+      "initials": "EJ",
+      "color": "#f59e0b",
+      "streamUrl": "https://hq3.yesstreaming.net/5/stream",
+      "searchQuery": "Elton John",
+      "synthProfile": {
+        "tempo": 123,
+        "rootFreq": 185,
+        "scale": [
+          0,
+          3,
+          5,
+          7,
+          10,
+          12,
+          15
+        ],
+        "waveform": "sawtooth"
+      }
+    },
+    {
+      "id": 16,
+      "numberLabel": "16",
+      "name": "Coldplay",
+      "subtitle": "Coldplay",
+      "initials": "CO",
+      "color": "#e11d48",
+      "streamUrl": "https://icy.unitedradio.it/ColdPlay.mp3",
+      "searchQuery": "Coldplay",
+      "synthProfile": {
+        "tempo": 92,
+        "rootFreq": 207.65,
+        "scale": [
+          0,
+          4,
+          7,
+          11,
+          12,
+          16
+        ],
+        "waveform": "sine"
+      }
+    },
+    {
+      "id": 17,
+      "numberLabel": "17",
+      "name": "Ed Sheeran",
+      "subtitle": "Ed Sheeran •",
+      "initials": "ES",
+      "color": "#3b82f6",
+      "streamUrl": "https://stream.rs2.de/rs2-ed-sheeran/mp3-192",
+      "searchQuery": "Ed Sheeran",
+      "synthProfile": {
+        "tempo": 68,
+        "rootFreq": 146.83,
+        "scale": [
+          0,
+          2,
+          3,
+          7,
+          8,
+          12
+        ],
+        "waveform": "sine"
+      }
+    },
+    {
+      "id": 18,
+      "numberLabel": "18",
+      "name": "Bob Marley",
+      "subtitle": "Bob Marley •",
+      "initials": "BM",
+      "color": "#3b82f6",
+      "streamUrl": "https://stream.pcradio.ru/bob_marley-hi",
+      "searchQuery": "Bob Marley",
+      "synthProfile": {
+        "tempo": 78,
+        "rootFreq": 220,
+        "scale": [
+          0,
+          3,
+          5,
+          7,
+          10,
+          12
+        ],
+        "waveform": "triangle"
+      }
+    },
+    {
+      "id": 19,
+      "numberLabel": "19",
+      "name": "Dire Straits",
+      "subtitle": "Dire Straits •",
+      "initials": "DS",
+      "color": "#3b82f6",
+      "streamUrl": "https://stream.pcradio.ru/dire_straits-hi",
+      "searchQuery": "Dire Straits",
+      "synthProfile": {
+        "tempo": 136,
+        "rootFreq": 146.83,
+        "scale": [
+          0,
+          2,
+          3,
+          5,
+          7,
+          9,
+          10,
+          12
+        ],
+        "waveform": "triangle"
+      }
+    },
+    {
+      "id": 20,
+      "numberLabel": "20",
+      "name": "Taylor Swift",
+      "subtitle": "NRJ - Taylor Swift •",
+      "initials": "TS",
+      "color": "#ea580c",
+      "streamUrl": "https://streaming.nrjaudio.fm/ouhsomapu6pb",
+      "searchQuery": "Taylor Swift",
+      "synthProfile": {
+        "tempo": 128,
+        "rootFreq": 164.81,
+        "scale": [
+          0,
+          2,
+          3,
+          7,
+          8,
+          10,
+          12
+        ],
+        "waveform": "sawtooth"
+      }
+    }
+  ]
+}
