@@ -539,17 +539,36 @@ export default function App() {
       <header className="relative z-20 shrink-0 bg-[#FFFFFF] dark:bg-[#1C1E22] border-b border-[#E2E8F0] dark:border-[#2A2D34] shadow-sm transition-colors duration-200">
         {/* 1. Cabecera Superior Unificada */}
         <div className="max-w-7xl mx-auto h-[58px] sm:h-[64px] px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 border-b border-[#E2E8F0] dark:border-[#2A2D34] overflow-hidden">
-          {/* Izquierda: Logo redondeado + título MonoStream (subtítulo Artistas & Grupos) */}
+          {/* Izquierda: Logo redondeado + título MonoStream (subtítulo Canales 24/7 de un solo artista) */}
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 shrink-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#3B82F6] text-white flex items-center justify-center shadow-sm shrink-0">
-              <Radio className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.2]" />
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-slate-950 border border-emerald-500/40 shadow-[0_0_15px_rgba(16,185,129,0.35)] flex items-center justify-center shrink-0 overflow-hidden relative">
+              <svg viewBox="0 0 40 40" className="w-full h-full text-emerald-400" fill="none" xmlns="http://www.w3.org/2000/svg">
+                {/* Background silhouettes / soundwaves / dots */}
+                <circle cx="20" cy="20" r="18" fill="#064e3b" fillOpacity="0.35"/>
+                <path d="M10 30 C13 25 15 28 20 25 C25 28 27 25 30 30" stroke="#10b981" strokeWidth="1" strokeOpacity="0.5" fill="none"/>
+                <circle cx="14" cy="11" r="1" fill="#34d399" fillOpacity="0.6"/>
+                <circle cx="26" cy="11" r="1" fill="#34d399" fillOpacity="0.6"/>
+                {/* Headband */}
+                <path d="M11 18 C11 9 29 9 29 18" stroke="#10b981" strokeWidth="2.5" strokeLinecap="round"/>
+                {/* Earcups */}
+                <rect x="7.5" y="15" width="5" height="11" rx="2.5" fill="#10b981"/>
+                <rect x="27.5" y="15" width="5" height="11" rx="2.5" fill="#10b981"/>
+                {/* Vintage Mic */}
+                <rect x="17" y="12" width="6" height="11" rx="3" fill="#34d399" stroke="#065f46" strokeWidth="1"/>
+                <line x1="17" y1="15" x2="23" y2="15" stroke="#065f46" strokeWidth="0.8"/>
+                <line x1="17" y1="18" x2="23" y2="18" stroke="#065f46" strokeWidth="0.8"/>
+                <line x1="17" y1="21" x2="23" y2="21" stroke="#065f46" strokeWidth="0.8"/>
+                <path d="M16 23 C16 25 24 25 24 23" stroke="#34d399" strokeWidth="1.5" strokeLinecap="round"/>
+                <line x1="20" y1="25" x2="20" y2="29" stroke="#10b981" strokeWidth="1.5"/>
+                <circle cx="20" cy="30" r="2" fill="#34d399"/>
+              </svg>
             </div>
             <div className="flex flex-col justify-center leading-tight">
               <span className="text-sm sm:text-lg font-extrabold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] whitespace-nowrap">
                 MonoStream
               </span>
               <span className="hidden xs:inline text-[11px] font-medium text-[#475569] dark:text-[#94A3B8] whitespace-nowrap">
-                Artistas &amp; Grupos
+                Canales 24/7 de un solo artista
               </span>
             </div>
           </div>
