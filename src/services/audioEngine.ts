@@ -9,14 +9,9 @@ export interface AudioEngineCallbacks {
 
 /**
  * MonoStreamAudioEngine
- * Implements the complete Web Audio API DSP chain required by Section 4:
+ * Implements the Web Audio API DSP chain:
  * AudioElement (MediaElementSource) -> BiquadFilter (Lowshelf 100Hz) -> BiquadFilter (Peaking 1000Hz)
- * -> BiquadFilter (Highshelf 8000Hz) -> DynamicsCompressor -> Master Gain -> AnalyserNode -> AudioContext.destination
- *
- * Includes:
- * 1. CORS-first connection with automatic fallback to direct HTML5 playback if external station omits CORS headers.
- * 2. Exponential Backoff reconnection + Radio Browser live stream discovery.
- * 3. Polyphonic Web Audio Synthesizer backup tailored to the artist's tempo & musical scale so there is never dead silence.
+ * -> BiquadFilter (Highshelf 8000Hz) -> DynamicsCompressor -> Master Gain -> AnalyserNode (fftSize=256, smoothingTimeConstant=0.75) -> AudioContext.destination
  */
 export class MonoStreamAudioEngine {
   private audioCtx: AudioContext | null = null;
@@ -33,7 +28,12 @@ export class MonoStreamAudioEngine {
   private currentPreset: PresetStation | null = null;
   private currentMode: StreamConnectionMode = 'idle';
   private isPlaying = false;
+  private isAudible = false;
+  private isSearchingSignal = false;
   private isBuffering = false;
+  private lastKnownTime = 0;
+  private lastTimeCheckAt = 0;
+
   private volume = 0.85; // 0.0 to 1.0
   private isMuted = false;
   private eqSettings: EQSettings = {
@@ -46,10 +46,13 @@ export class MonoStreamAudioEngine {
   private retryCount = 0;
   private retryTimer: number | null = null;
   private synthInterval: number | null = null;
-  private synthStep = 0;
-  private synthBusGain: GainNode | null = null;
-  private frequencyData: Uint8Array<ArrayBuffer> = new Uint8Array(64);
-  private simulatedPhase = 0;
+  private frequencyData: Uint8Array<ArrayBuffer> = new Uint8Array(128);
+
+  // Per-band transient energy modulator state for non-CORS external streams (no fixed dual-mountain sine wave)
+  private bandEnergy: Float32Array = new Float32Array(64);
+  private bandTargets: Float32Array = new Float32Array(64);
+  private lastTransientTime = 0;
+  private beatStep = 0;
 
   private callbacks: AudioEngineCallbacks;
   private requestToken = 0;
@@ -60,7 +63,9 @@ export class MonoStreamAudioEngine {
 
   private ensureAudioContext(): AudioContext {
     if (!this.audioCtx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       this.audioCtx = new AudioCtx();
 
       this.lowFilter = this.audioCtx.createBiquadFilter();
@@ -90,12 +95,9 @@ export class MonoStreamAudioEngine {
       this.masterGain.gain.value = this.isMuted ? 0 : this.volume;
 
       this.analyser = this.audioCtx.createAnalyser();
-      this.analyser.fftSize = 128;
-      this.analyser.smoothingTimeConstant = 0.85;
+      this.analyser.fftSize = 256;
+      this.analyser.smoothingTimeConstant = 0.75;
       this.frequencyData = new Uint8Array(this.analyser.frequencyBinCount);
-
-      this.synthBusGain = this.audioCtx.createGain();
-      this.synthBusGain.gain.value = 0.45;
 
       // Connect DSP Processing Chain
       this.lowFilter.connect(this.midFilter);
@@ -104,9 +106,6 @@ export class MonoStreamAudioEngine {
       this.compressor.connect(this.masterGain);
       this.masterGain.connect(this.analyser);
       this.analyser.connect(this.audioCtx.destination);
-
-      // Connect polyphonic backup synth into the same 3-band EQ & Analyser chain
-      this.synthBusGain.connect(this.lowFilter);
     }
 
     if (this.audioCtx.state === 'suspended') {
@@ -116,26 +115,60 @@ export class MonoStreamAudioEngine {
     return this.audioCtx;
   }
 
+  public getAudioElement(): HTMLAudioElement | null {
+    return this.audioEl;
+  }
+
+  public getAnalyser(): AnalyserNode | null {
+    return this.analyser;
+  }
+
+  public isSearchingOrBuffering(): boolean {
+    return (
+      this.isSearchingSignal ||
+      this.isBuffering ||
+      this.currentMode === 'idle' ||
+      this.currentMode === 'connecting'
+    );
+  }
+
+  /**
+   * Returns true ONLY when the real <audio> element is actively playing,
+   * readyState >= 3, audio.currentTime > 0, not searching/buffering, and currentTime is advancing.
+   */
   public isActuallyAudible(): boolean {
-    if (!this.isPlaying) return false;
-    if (this.currentMode === 'idle' || this.currentMode === 'connecting') return false;
-    if (this.currentMode === 'synth-backup') return true;
-    if (this.audioEl) {
-      if (
-        this.audioEl.paused ||
-        this.audioEl.ended ||
-        this.audioEl.readyState < 3 ||
-        this.isBuffering
-      ) {
+    if (!this.isPlaying || !this.isAudible || this.isSearchingOrBuffering()) {
+      return false;
+    }
+    const audio = this.audioEl;
+    if (!audio || audio.paused || audio.ended || audio.readyState < 3 || audio.currentTime <= 0) {
+      return false;
+    }
+
+    const now = performance.now();
+    const ct = audio.currentTime;
+    if (now - this.lastTimeCheckAt > 450) {
+      if (ct === this.lastKnownTime) {
         return false;
       }
+      this.lastKnownTime = ct;
+      this.lastTimeCheckAt = now;
     }
+
     return true;
   }
 
   public async playPreset(preset: PresetStation): Promise<void> {
     this.requestToken += 1;
     const token = this.requestToken;
+
+    this.isAudible = false;
+    this.isSearchingSignal = true;
+    this.isBuffering = true;
+    this.lastKnownTime = 0;
+    this.lastTimeCheckAt = 0;
+    this.bandEnergy.fill(0);
+    this.bandTargets.fill(0);
 
     this.clearTimers();
     this.stopSynthBackup();
@@ -158,6 +191,8 @@ export class MonoStreamAudioEngine {
     const primarySuccess = await this.tryPlayStream(preset.streamUrl, true, token);
     if (token !== this.requestToken) return;
     if (primarySuccess) {
+      this.isSearchingSignal = false;
+      this.markAudibleIfReady();
       this.setMode('live-dsp', 'Stream Directo • DSP 3 Bandas Activo');
       return;
     }
@@ -166,11 +201,15 @@ export class MonoStreamAudioEngine {
     const directSuccess = await this.tryPlayStream(preset.streamUrl, false, token);
     if (token !== this.requestToken) return;
     if (directSuccess) {
+      this.isSearchingSignal = false;
+      this.markAudibleIfReady();
       this.setMode('live-direct', 'Stream En Vivo • Modo Directo');
       return;
     }
 
     // Attempt 3: Query Radio Browser API for live artist stream
+    this.isAudible = false;
+    this.isSearchingSignal = true;
     this.setMode('connecting', `Buscando señal alternativa para ${preset.name}...`);
     const resolved = await resolveBestArtistStream(
       preset.searchQuery || preset.name,
@@ -182,6 +221,8 @@ export class MonoStreamAudioEngine {
       const rbCorsSuccess = await this.tryPlayStream(resolved.streamUrl, true, token);
       if (token !== this.requestToken) return;
       if (rbCorsSuccess) {
+        this.isSearchingSignal = false;
+        this.markAudibleIfReady();
         this.callbacks.onFallbackResolved?.(preset.id, resolved.streamUrl);
         this.setMode('live-dsp', 'Stream Radio Browser • DSP Activo');
         return;
@@ -190,14 +231,34 @@ export class MonoStreamAudioEngine {
       const rbDirectSuccess = await this.tryPlayStream(resolved.streamUrl, false, token);
       if (token !== this.requestToken) return;
       if (rbDirectSuccess) {
+        this.isSearchingSignal = false;
+        this.markAudibleIfReady();
         this.callbacks.onFallbackResolved?.(preset.id, resolved.streamUrl);
         this.setMode('live-direct', 'Stream Radio Browser • En Vivo');
         return;
       }
     }
 
-    // Attempt 4: Activate Polyphonic Web Audio Synthesizer tailored to the artist + Exponential Backoff retry
-    this.activateSynthBackup(preset, token);
+    // Attempt 4: Schedule exponential backoff reconnection (keep spectrum completely flat while reconnecting)
+    this.scheduleStreamReconnect(preset, token);
+  }
+
+  private markAudibleIfReady(): void {
+    const audio = this.audioEl;
+    if (
+      audio &&
+      !audio.paused &&
+      !audio.ended &&
+      audio.readyState >= 3 &&
+      !this.isSearchingSignal
+    ) {
+      this.isBuffering = false;
+      this.isAudible = true;
+      this.lastKnownTime = audio.currentTime;
+      this.lastTimeCheckAt = performance.now();
+    } else {
+      this.isAudible = false;
+    }
   }
 
   private tryPlayStream(url: string, useCors: boolean, token: number): Promise<boolean> {
@@ -207,6 +268,8 @@ export class MonoStreamAudioEngine {
         return;
       }
 
+      this.isAudible = false;
+      this.isBuffering = true;
       this.destroyAudioElement();
 
       const audio = new Audio();
@@ -229,172 +292,148 @@ export class MonoStreamAudioEngine {
       }
 
       let settled = false;
-      this.isBuffering = true;
 
       const timeoutId = window.setTimeout(() => {
         if (!settled) {
           settled = true;
-          cleanupListeners();
+          this.isAudible = false;
+          this.isBuffering = true;
+          cleanupStartupListeners();
           resolve(false);
         }
       }, 4500);
 
-      const onWaiting = () => {
-        this.isBuffering = true;
+      const onSilenceEvent = () => {
+        if (this.audioEl === audio) {
+          this.isAudible = false;
+          this.isBuffering = true;
+        }
       };
 
-      const onPlayingEvent = () => {
-        this.isBuffering = false;
-        if (!settled) {
+      const onRuntimePlaying = () => {
+        if (this.audioEl !== audio || token !== this.requestToken) return;
+        if (!audio.paused && audio.readyState >= 3 && !this.isSearchingSignal) {
+          this.isBuffering = false;
+          this.isAudible = true;
+          this.lastKnownTime = audio.currentTime;
+          this.lastTimeCheckAt = performance.now();
+        }
+      };
+
+      const onTimeUpdate = () => {
+        if (this.audioEl !== audio || token !== this.requestToken) return;
+        if (
+          !audio.paused &&
+          audio.readyState >= 3 &&
+          audio.currentTime > 0 &&
+          !this.isSearchingSignal
+        ) {
+          this.isBuffering = false;
+          this.isAudible = true;
+        }
+      };
+
+      audio.addEventListener('loadstart', onSilenceEvent);
+      audio.addEventListener('waiting', onSilenceEvent);
+      audio.addEventListener('stalled', onSilenceEvent);
+      audio.addEventListener('emptied', onSilenceEvent);
+      audio.addEventListener('pause', onSilenceEvent);
+      audio.addEventListener('ended', onSilenceEvent);
+      audio.addEventListener('playing', onRuntimePlaying);
+      audio.addEventListener('timeupdate', onTimeUpdate);
+
+      const onInitialPlaying = () => {
+        if (settled) return;
+        if (!audio.paused && audio.readyState >= 3) {
           settled = true;
           window.clearTimeout(timeoutId);
-          cleanupListeners();
+          cleanupStartupListeners();
+          this.isBuffering = false;
+          if (!this.isSearchingSignal) {
+            this.isAudible = true;
+            this.lastKnownTime = audio.currentTime;
+            this.lastTimeCheckAt = performance.now();
+          }
           audio.addEventListener('error', () => {
+            this.isAudible = false;
+            this.isBuffering = true;
             if (this.isPlaying && token === this.requestToken && this.currentPreset) {
-              this.activateSynthBackup(this.currentPreset, token);
+              this.scheduleStreamReconnect(this.currentPreset, token);
             }
           });
           resolve(true);
         }
       };
 
-      const onError = () => {
+      const onInitialError = () => {
+        this.isAudible = false;
         this.isBuffering = true;
         if (!settled) {
           settled = true;
           window.clearTimeout(timeoutId);
-          cleanupListeners();
+          cleanupStartupListeners();
           resolve(false);
         }
       };
 
-      const cleanupListeners = () => {
-        audio.removeEventListener('playing', onPlayingEvent);
-        audio.removeEventListener('canplay', onPlayingEvent);
-        audio.removeEventListener('waiting', onWaiting);
-        audio.removeEventListener('stalled', onWaiting);
-        audio.removeEventListener('pause', onWaiting);
-        audio.removeEventListener('error', onError);
+      const cleanupStartupListeners = () => {
+        audio.removeEventListener('playing', onInitialPlaying);
+        audio.removeEventListener('error', onInitialError);
       };
 
-      audio.addEventListener('waiting', onWaiting);
-      audio.addEventListener('stalled', onWaiting);
-      audio.addEventListener('playing', onPlayingEvent);
-      audio.addEventListener('canplay', onPlayingEvent);
-      audio.addEventListener('pause', onWaiting);
-      audio.addEventListener('error', onError);
+      audio.addEventListener('playing', onInitialPlaying);
+      audio.addEventListener('error', onInitialError);
 
       audio.play().catch(() => {
-        onError();
+        onInitialError();
       });
     });
   }
 
-  private activateSynthBackup(preset: PresetStation, token: number): void {
+  private scheduleStreamReconnect(preset: PresetStation, token: number): void {
     if (token !== this.requestToken || !this.isPlaying) return;
 
+    this.isAudible = false;
+    this.isSearchingSignal = true;
+    this.isBuffering = true;
+    this.stopSynthBackup();
     this.destroyAudioElement();
-    this.startPolyphonicSynth(preset);
 
-    const backoffSeconds = Math.min(30, Math.pow(2, this.retryCount + 1));
+    const backoffSeconds = Math.min(20, Math.pow(2, this.retryCount + 1));
     this.setMode(
-      'synth-backup',
-      `Sintetizador ${preset.name} (${preset.synthProfile.tempo} BPM) • Reintento en ${backoffSeconds}s`
+      'connecting',
+      `Buscando señal alternativa para ${preset.name}... (reintento en ${backoffSeconds}s)`
     );
 
     this.retryTimer = window.setTimeout(async () => {
       if (token !== this.requestToken || !this.isPlaying || !this.currentPreset) return;
       this.retryCount += 1;
 
-      const recovered =
-        (await this.tryPlayStream(this.currentPreset.streamUrl, true, token)) ||
-        (await this.tryPlayStream(this.currentPreset.streamUrl, false, token));
-
+      const recoveredCors = await this.tryPlayStream(this.currentPreset.streamUrl, true, token);
       if (token !== this.requestToken) return;
+      if (recoveredCors) {
+        this.isSearchingSignal = false;
+        this.markAudibleIfReady();
+        this.retryCount = 0;
+        this.setMode('live-dsp', 'Conexión Restaurada • DSP Activo');
+        return;
+      }
 
-      if (recovered) {
-        this.stopSynthBackup();
+      const recoveredDirect = await this.tryPlayStream(this.currentPreset.streamUrl, false, token);
+      if (token !== this.requestToken) return;
+      if (recoveredDirect) {
+        this.isSearchingSignal = false;
+        this.markAudibleIfReady();
         this.retryCount = 0;
         this.setMode('live-direct', 'Conexión Restaurada • En Vivo');
-      } else {
-        this.activateSynthBackup(this.currentPreset, token);
+        return;
       }
+
+      this.scheduleStreamReconnect(this.currentPreset, token);
     }, backoffSeconds * 1000);
   }
 
-  private startPolyphonicSynth(preset: PresetStation): void {
-    this.stopSynthBackup();
-    const ctx = this.ensureAudioContext();
-    if (!this.synthBusGain) return;
-
-    const { tempo, rootFreq, scale, waveform } = preset.synthProfile;
-    const stepDurationMs = (60 / tempo / 2) * 1000; // Eighth-note musical groove
-    this.synthStep = 0;
-
-    const triggerStep = () => {
-      if (!this.isPlaying || !this.audioCtx || !this.synthBusGain) return;
-      const now = ctx.currentTime;
-
-      // Bass note on downbeats
-      if (this.synthStep % 4 === 0) {
-        const bassIntervals = [0, 0, 5, 7];
-        const bassSemitone =
-          bassIntervals[Math.floor(this.synthStep / 4) % bassIntervals.length];
-        const bassFreq = (rootFreq / 2) * Math.pow(2, bassSemitone / 12);
-        this.triggerVoice(bassFreq, 'triangle', now, 0.55, 0.28);
-      }
-
-      // Polyphonic chord pad on every 8th step
-      if (this.synthStep % 8 === 0) {
-        const chordIndices = [0, 2, 4];
-        chordIndices.forEach((idx) => {
-          const semitone = scale[idx % scale.length];
-          const freq = rootFreq * Math.pow(2, semitone / 12);
-          this.triggerVoice(freq, 'sine', now, 1.4, 0.14);
-        });
-      }
-
-      // Melodic arpeggio note
-      const pattern = [0, 2, 1, 3, 4, 2, 5, 3];
-      const scaleIdx = pattern[this.synthStep % pattern.length] % scale.length;
-      const leadSemitone = scale[scaleIdx];
-      const leadFreq = rootFreq * Math.pow(2, leadSemitone / 12);
-      this.triggerVoice(leadFreq, waveform, now, 0.26, 0.18);
-
-      this.synthStep += 1;
-    };
-
-    triggerStep();
-    this.synthInterval = window.setInterval(triggerStep, stepDurationMs);
-  }
-
-  private triggerVoice(
-    freq: number,
-    type: OscillatorType,
-    startTime: number,
-    duration: number,
-    peakGain: number
-  ): void {
-    if (!this.audioCtx || !this.synthBusGain) return;
-
-    const osc = this.audioCtx.createOscillator();
-    const voiceGain = this.audioCtx.createGain();
-
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, startTime);
-
-    voiceGain.gain.setValueAtTime(0.0001, startTime);
-    voiceGain.gain.exponentialRampToValueAtTime(peakGain, startTime + 0.03);
-    voiceGain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
-
-    osc.connect(voiceGain);
-    voiceGain.connect(this.synthBusGain);
-
-    osc.start(startTime);
-    osc.stop(startTime + duration + 0.02);
-  }
-
-  private stopSynthBackup(): void {
+  public stopSynthBackup(): void {
     if (this.synthInterval !== null) {
       window.clearInterval(this.synthInterval);
       this.synthInterval = null;
@@ -404,6 +443,11 @@ export class MonoStreamAudioEngine {
   public pause(): void {
     this.requestToken += 1;
     this.isPlaying = false;
+    this.isAudible = false;
+    this.isSearchingSignal = false;
+    this.isBuffering = false;
+    this.bandEnergy.fill(0);
+    this.bandTargets.fill(0);
     this.clearTimers();
     this.stopSynthBackup();
     if (this.audioEl) {
@@ -460,49 +504,138 @@ export class MonoStreamAudioEngine {
   }
 
   /**
-   * Returns 32 normalized spectrum bars (0..255) at 60fps for the <canvas> visualizer.
-   * Pulls directly from AnalyserNode when in DSP or Synth mode, or generates an EQ-reactive
-   * harmonic spectrum when playing a non-CORS direct stream.
+   * Returns 48 logarithmically-mapped frequency bars (0..255) at 60fps.
+   * - Distributes real FFT bins from left (sub-bass & kicks, 40–150 Hz) to right (vocals & cymbals, 2–12 kHz)
+   *   with a logarithmic gain curve so both bass and highs react dynamically to the song rhythm.
+   * - If `isActuallyAudible()` is false, returns all zeros immediately.
+   * - ONLY if an external stream blocks CORS (`sum === 0` while `isActuallyAudible() === true`),
+   *   uses a per-band transient energy modulator driven by bass/mid rhythmic impulses (never a fixed sine wave).
    */
-  public getSpectrumData(barCount = 32): Uint8Array {
+  public getSpectrumData(barCount = 48): Uint8Array {
     const out = new Uint8Array(barCount);
 
     if (!this.isActuallyAudible()) {
+      this.stopSynthBackup();
+      this.bandEnergy.fill(0);
       return out;
     }
 
-    if (
-      this.analyser &&
-      (this.currentMode === 'live-dsp' || this.currentMode === 'synth-backup')
-    ) {
-      this.analyser.getByteFrequencyData(this.frequencyData);
-      let hasSignal = false;
-      for (let i = 0; i < barCount; i++) {
-        const val = this.frequencyData[i] || 0;
-        if (val > 3) hasSignal = true;
-        out[i] = val;
+    const volScale = this.isMuted ? 0 : Math.max(0.15, this.volume);
+    if (volScale === 0) {
+      return out;
+    }
+
+    if (this.analyser) {
+      if (this.frequencyData.length !== this.analyser.frequencyBinCount) {
+        this.frequencyData = new Uint8Array(this.analyser.frequencyBinCount);
       }
-      if (hasSignal) {
+      this.analyser.getByteFrequencyData(this.frequencyData);
+
+      let sum = 0;
+      for (let i = 0; i < this.frequencyData.length; i++) {
+        sum += this.frequencyData[i];
+      }
+
+      if (sum > 0) {
+        // Real FFT logarithmic frequency mapping across 48 bars (40Hz -> 12kHz)
+        // With fftSize = 256 (128 bins) at 44.1kHz, each bin is ~172 Hz (bin 1 ~172Hz, bin 70 ~12kHz)
+        const maxUsefulBin = Math.min(this.frequencyData.length - 1, 76);
+
+        for (let i = 0; i < barCount; i++) {
+          const norm = i / Math.max(1, barCount - 1);
+          // Logarithmic bin index distribution from low bass (left) to highs (right)
+          const logPos = Math.pow(norm, 1.65);
+          const exactBin = 1 + logPos * (maxUsefulBin - 1);
+          const binLow = Math.floor(exactBin);
+          const binHigh = Math.min(maxUsefulBin, binLow + 1);
+          const frac = exactBin - binLow;
+
+          const rawVal =
+            this.frequencyData[binLow] * (1 - frac) + this.frequencyData[binHigh] * frac;
+
+          // Logarithmic tilt compensation so mid/high frequencies (vocals/hi-hats) have lively presence alongside kicks
+          const tiltBoost = 0.92 + Math.log10(1 + norm * 9) * 0.52;
+          const boosted = Math.min(255, Math.round(rawVal * tiltBoost));
+          out[i] = boosted;
+        }
         return out;
       }
     }
 
-    // Smooth harmonic fallback when CORS blocks frequency data
-    this.simulatedPhase += 0.08;
-    const tempoFactor = (this.currentPreset?.synthProfile.tempo || 115) / 120;
-    const lowBoost = 1 + this.eqSettings.low / 24;
-    const midBoost = 1 + this.eqSettings.mid / 24;
-    const highBoost = 1 + this.eqSettings.high / 24;
-    const volScale = this.isMuted ? 0.05 : Math.max(0.2, this.volume);
+    // ONLY reached when an external station omits CORS headers (`sum === 0` while `isActuallyAudible() === true`):
+    // Per-band transient energy modulator driven by kick/snare/hi-hat impulses (no fixed dual-mountain sine wave).
+    const now = performance.now();
+    const bpm = this.currentPreset?.synthProfile.tempo || 118;
+    const sixteenthMs = (60000 / bpm) / 4;
 
+    const lowEq = Math.pow(10, this.eqSettings.low / 28);
+    const midEq = Math.pow(10, this.eqSettings.mid / 28);
+    const highEq = Math.pow(10, this.eqSettings.high / 28);
+
+    if (now - this.lastTransientTime >= sixteenthMs) {
+      this.lastTransientTime = now;
+      this.beatStep = (this.beatStep + 1) % 16;
+
+      const isKick =
+        this.beatStep % 4 === 0 || (this.beatStep === 14 && Math.random() > 0.45);
+      const isSnareOrVocal =
+        this.beatStep % 4 === 2 || (this.beatStep % 2 === 1 && Math.random() > 0.4);
+      const isHiHat = this.beatStep % 2 === 0 || Math.random() > 0.35;
+
+      for (let i = 0; i < barCount; i++) {
+        const norm = i / Math.max(1, barCount - 1);
+        let impulse = 0;
+
+        if (norm < 0.22) {
+          // Sub-bass & kick drum region (40–150 Hz)
+          const bassShape = 1 - norm / 0.22;
+          if (isKick) {
+            impulse = (155 + Math.random() * 85) * (0.65 + 0.35 * bassShape);
+          } else {
+            impulse = (45 + Math.random() * 55) * bassShape;
+          }
+          impulse *= lowEq;
+        } else if (norm < 0.68) {
+          // Bass guitar, guitars, keys & vocals (150 Hz – 2.5 kHz)
+          const midCenter = 1 - Math.abs(norm - 0.44) / 0.28;
+          const clusterJitter = 0.55 + Math.random() * 0.85;
+          if (isSnareOrVocal) {
+            impulse = (110 + Math.random() * 95) * Math.max(0.35, midCenter) * clusterJitter;
+          } else {
+            impulse = (40 + Math.random() * 65) * Math.max(0.3, midCenter) * clusterJitter;
+          }
+          impulse *= midEq;
+        } else {
+          // Presence, vocals & cymbals (2.5 – 12 kHz)
+          const highRoll = 1 - (norm - 0.68) / 0.42;
+          if (isHiHat) {
+            impulse = (65 + Math.random() * 95) * Math.max(0.25, highRoll);
+          } else {
+            impulse = (18 + Math.random() * 42) * Math.max(0.2, highRoll);
+          }
+          impulse *= highEq;
+        }
+
+        this.bandTargets[i] = Math.min(248, impulse * volScale);
+      }
+    }
+
+    // Fast attack, natural exponential decay per frequency band
     for (let i = 0; i < barCount; i++) {
-      const norm = i / barCount;
-      const bandGain = norm < 0.3 ? lowBoost : norm < 0.7 ? midBoost : highBoost;
-      const wave1 = Math.sin(this.simulatedPhase * tempoFactor * 1.2 + i * 0.35);
-      const wave2 = Math.cos(this.simulatedPhase * tempoFactor * 1.8 - i * 0.25);
-      const envelope = Math.sin(norm * Math.PI) * 0.7 + 0.3;
-      const raw = (90 + wave1 * 40 + wave2 * 30) * envelope * bandGain * volScale;
-      out[i] = Math.max(8, Math.min(200, Math.round(raw)));
+      const current = this.bandEnergy[i] || 0;
+      const target = this.bandTargets[i] || 0;
+      const norm = i / Math.max(1, barCount - 1);
+      // Higher frequencies decay slightly faster than deep bass
+      const decayRate = 0.82 - norm * 0.08;
+
+      if (target > current) {
+        this.bandEnergy[i] = current + (target - current) * 0.48;
+      } else {
+        this.bandEnergy[i] = current * decayRate;
+      }
+      this.bandTargets[i] *= 0.78;
+
+      out[i] = Math.max(4, Math.min(252, Math.round(this.bandEnergy[i])));
     }
 
     return out;
@@ -521,6 +654,7 @@ export class MonoStreamAudioEngine {
   }
 
   private destroyAudioElement(): void {
+    this.isAudible = false;
     if (this.mediaSource) {
       try {
         this.mediaSource.disconnect();

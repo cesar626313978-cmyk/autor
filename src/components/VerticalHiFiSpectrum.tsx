@@ -11,27 +11,29 @@ interface VerticalHiFiSpectrumProps {
 
 /**
  * VerticalHiFiSpectrum
- * Classic Hi-Fi Vertical Spectrum Analyzer with fixed bottom base and dynamic gradient crests.
- * Strictly locked to isActuallyAudible() so it never moves unless music is actively playing.
- * Features linear interpolation (lerp 0.22) for organic, jump-free animation.
+ * 60 FPS <canvas> vertical spectrum analyzer matching AudioCar Radio:
+ * - 48 thin vertical bars anchored at bottom baseline (y = height), growing upwards with rounded top corners.
+ * - Vertical blue gradient (#2563EB at base -> #38BDF8 bright cyan at top, brightening toward cyan-white above 80% height).
+ * - White floating Peak Hold segments (#F8FAFC, 2px tall) above each bar that rise instantaneously and fall at -0.8px/frame.
+ * - Strictly flat (2px minimum height, motionless bars and white dots) whenever !isAudible.
+ * - Uses ResizeObserver so canvas internal resolution scales crisply inside its compact container (h-20 / lg:h-28).
  */
 export const VerticalHiFiSpectrum: React.FC<VerticalHiFiSpectrumProps> = ({
   engine,
   isPlaying,
-  isDark = true,
-  className = 'w-full h-32',
+  className = 'w-full h-full',
   barCount = 48,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const peaksRef = useRef<number[]>([]);
-  const heightsRef = useRef<number[]>([]);
+  const peakHeightsRef = useRef<number[]>([]);
+  const barHeightsRef = useRef<number[]>([]);
 
   useEffect(() => {
-    if (peaksRef.current.length !== barCount) {
-      peaksRef.current = new Array(barCount).fill(0);
+    if (peakHeightsRef.current.length !== barCount) {
+      peakHeightsRef.current = new Array(barCount).fill(2);
     }
-    if (heightsRef.current.length !== barCount) {
-      heightsRef.current = new Array(barCount).fill(4);
+    if (barHeightsRef.current.length !== barCount) {
+      barHeightsRef.current = new Array(barCount).fill(2);
     }
 
     const canvas = canvasRef.current;
@@ -39,87 +41,131 @@ export const VerticalHiFiSpectrum: React.FC<VerticalHiFiSpectrumProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let animationFrameId: number;
-
-    const renderFrame = () => {
+    const updateCanvasSize = () => {
       const dpr = window.devicePixelRatio || 1;
       const rect = canvas.getBoundingClientRect();
-      const targetWidth = Math.floor(rect.width * dpr);
-      const targetHeight = Math.floor(rect.height * dpr);
-
+      const targetWidth = Math.max(1, Math.floor(rect.width * dpr));
+      const targetHeight = Math.max(1, Math.floor(rect.height * dpr));
       if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
         canvas.width = targetWidth;
         canvas.height = targetHeight;
       }
+    };
 
+    updateCanvasSize();
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => {
+        updateCanvasSize();
+      });
+      resizeObserver.observe(canvas);
+    }
+
+    let animationFrameId: number;
+
+    const renderFrame = () => {
+      updateCanvasSize();
+
+      const dpr = window.devicePixelRatio || 1;
       const width = canvas.width;
       const height = canvas.height;
       ctx.clearRect(0, 0, width, height);
 
-      const audible = engine ? engine.isActuallyAudible() : (isPlaying && !!engine);
-      const data = audible && engine ? engine.getSpectrumData(barCount) : new Uint8Array(barCount);
+      const audio = engine?.getAudioElement() ?? null;
+      const isSearchingOrBuffering = engine ? engine.isSearchingOrBuffering() : true;
+      const isAudible =
+        Boolean(
+          engine &&
+            isPlaying &&
+            audio &&
+            !audio.paused &&
+            audio.readyState >= 3 &&
+            audio.currentTime > 0 &&
+            !isSearchingOrBuffering &&
+            engine.isActuallyAudible()
+        );
 
       const gap = 2.5 * dpr;
       const totalGap = (barCount - 1) * gap;
       const barWidth = Math.max(2 * dpr, (width - totalGap) / barCount);
-      const radius = 2 * dpr;
-      const minRestHeight = Math.max(4 * dpr, height * 0.03);
+      const radius = Math.min(3 * dpr, barWidth / 2);
+      const minFlatPx = 2 * dpr;
+      const peakSegmentHeight = 2 * dpr;
+      const gravityStep = 0.8 * dpr;
 
-      // Create vertical gradient spanning the entire container height
+      // Vertical blue gradient anchored to container height (#2563EB base -> #38BDF8 top -> #E0F2FE above 80%)
       const grad = ctx.createLinearGradient(0, height, 0, 0);
-      grad.addColorStop(0.0, '#38BDF8'); // Cyan base
-      grad.addColorStop(0.35, '#3B82F6'); // Blue
-      grad.addColorStop(0.60, '#10B981'); // Emerald
-      grad.addColorStop(0.80, '#FACC15'); // Yellow
-      grad.addColorStop(0.92, '#F97316'); // Orange
-      grad.addColorStop(1.0, '#EF4444');  // Red peak
+      grad.addColorStop(0.0, '#2563EB'); // Deep electric blue base
+      grad.addColorStop(0.55, '#3B82F6'); // Mid blue
+      grad.addColorStop(0.8, '#38BDF8'); // Bright cyan tip
+      grad.addColorStop(1.0, '#E0F2FE'); // Cyan-white highlight above 80% height
+
+      if (!isAudible) {
+        // Strict silence rule: all 48 bars and their white peak dots remain completely flat at bottom (2px) without any movement
+        engine?.stopSynthBackup();
+
+        for (let i = 0; i < barCount; i++) {
+          barHeightsRef.current[i] = minFlatPx;
+          peakHeightsRef.current[i] = minFlatPx;
+
+          const x = i * (barWidth + gap);
+          const barY = height - minFlatPx;
+
+          ctx.fillStyle = '#2563EB';
+          ctx.fillRect(x, barY, barWidth, minFlatPx);
+
+          // Resting white peak hold segment right on top of the flat 2px base
+          ctx.fillStyle = '#F8FAFC';
+          ctx.fillRect(x, Math.max(0, barY - peakSegmentHeight), barWidth, peakSegmentHeight);
+        }
+
+        animationFrameId = window.requestAnimationFrame(renderFrame);
+        return;
+      }
+
+      const data = engine ? engine.getSpectrumData(barCount) : new Uint8Array(barCount);
+      const maxDrawableHeight = Math.max(minFlatPx, height - peakSegmentHeight - 2 * dpr);
 
       for (let i = 0; i < barCount; i++) {
-        const rawVal = audible ? data[i] || 0 : 0;
+        const rawVal = data[i] || 0;
         const normalized = rawVal / 255;
-        const targetBarHeight = audible
-          ? Math.max(minRestHeight, normalized * (height - 8 * dpr))
-          : minRestHeight;
+        const targetBarH = Math.max(minFlatPx, normalized * maxDrawableHeight);
 
-        // Linear interpolation (lerp 0.22) for smooth, jump-free organic movement
-        let currentH = heightsRef.current[i] || minRestHeight;
-        currentH += (targetBarHeight - currentH) * 0.22;
-        heightsRef.current[i] = currentH;
+        // Smooth responsive bar movement
+        const prevBarH = barHeightsRef.current[i] ?? minFlatPx;
+        const nextBarH =
+          targetBarH > prevBarH
+            ? prevBarH + (targetBarH - prevBarH) * 0.45
+            : prevBarH + (targetBarH - prevBarH) * 0.25;
+        barHeightsRef.current[i] = nextBarH;
 
         const x = i * (barWidth + gap);
-        const y = height - currentH;
+        const barY = height - nextBarH;
 
-        // Draw vertical bar growing upwards from bottom base
+        // Draw vertical bar from bottom baseline (y = height) upwards
         ctx.fillStyle = grad;
         ctx.beginPath();
         if (ctx.roundRect) {
-          ctx.roundRect(x, y, barWidth, currentH, [radius, radius, 0, 0]);
+          ctx.roundRect(x, barY, barWidth, nextBarH, [radius, radius, 0, 0]);
         } else {
-          ctx.rect(x, y, barWidth, currentH);
+          ctx.rect(x, barY, barWidth, nextBarH);
         }
         ctx.fill();
 
-        // Peak hold calculation & rendering with smooth gravity fall
-        let currentPeak = peaksRef.current[i] || y;
-        if (audible) {
-          if (y < currentPeak || currentPeak === 0) {
-            currentPeak = y; // y is smaller at higher amplitude
-          } else {
-            currentPeak += 1.5 * dpr; // Gravity fall
-            if (currentPeak > height - minRestHeight) currentPeak = height - minRestHeight;
-          }
+        // Peak hold logic: rises instantaneously with rhythm hits and falls by -0.8px per frame
+        let peakH = peakHeightsRef.current[i] ?? minFlatPx;
+        if (nextBarH >= peakH) {
+          peakH = nextBarH;
         } else {
-          // When not audible, peak holds drop smoothly to bottom
-          currentPeak += 2.5 * dpr;
-          if (currentPeak > height - minRestHeight) currentPeak = height - minRestHeight;
+          peakH = Math.max(minFlatPx, peakH - gravityStep);
         }
-        peaksRef.current[i] = currentPeak;
+        peakHeightsRef.current[i] = peakH;
 
-        // Draw peak indicator line (2px height) only when audible or falling
-        if (audible || currentPeak < height - minRestHeight - 2) {
-          ctx.fillStyle = isDark ? '#F8FAFC' : '#0F172A';
-          ctx.fillRect(x, Math.max(2 * dpr, currentPeak - 2 * dpr), barWidth, 2 * dpr);
-        }
+        // Draw 2px white Peak Hold segment (#F8FAFC) right above the peak position
+        const peakY = Math.max(0, height - peakH - peakSegmentHeight - 1 * dpr);
+        ctx.fillStyle = '#F8FAFC';
+        ctx.fillRect(x, peakY, barWidth, peakSegmentHeight);
       }
 
       animationFrameId = window.requestAnimationFrame(renderFrame);
@@ -129,13 +175,16 @@ export const VerticalHiFiSpectrum: React.FC<VerticalHiFiSpectrumProps> = ({
 
     return () => {
       window.cancelAnimationFrame(animationFrameId);
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+      }
     };
-  }, [engine, isPlaying, isDark, barCount]);
+  }, [engine, isPlaying, barCount]);
 
   return (
     <canvas
       ref={canvasRef}
-      className={`block rounded-xl ${className}`}
+      className={`block w-full h-full ${className}`}
       aria-label="Analizador de Espectro Vertical Hi-Fi en tiempo real"
     />
   );

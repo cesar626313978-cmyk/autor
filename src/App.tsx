@@ -680,19 +680,19 @@ export default function App() {
           - Izquierda: Explorador / Parrilla de los 20 Canales de Artistas
           - Derecha: Reproductor Dedicado con Espectro Hi-Fi Vertical + Controles
       ========================================================================== */}
-      <main className="relative z-10 flex-1 min-h-0 overflow-y-auto md:overflow-hidden px-3 py-3 sm:px-6 sm:py-5">
-        <div className="max-w-7xl mx-auto h-full grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+      <main className="relative z-10 flex-1 min-h-0 overflow-hidden px-2.5 py-2.5 sm:px-6 sm:py-5">
+        <div className="max-w-7xl mx-auto h-full flex flex-col md:grid md:grid-cols-12 gap-2.5 md:gap-4 items-stretch">
           
-          {/* IZQUIERDA: Lista de Presets / Canales (md:col-span-6) */}
-          <div className="md:col-span-6 h-full min-h-0 flex flex-col bg-[#FFFFFF] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-2xl p-3.5 sm:p-5 shadow-sm overflow-hidden">
+          {/* PANEL DE CANALES: Debajo en móvil (order-2 flex-1), Izquierda en Tablet/Tesla (md:order-1 md:col-span-6) */}
+          <div className="order-2 md:order-1 flex-1 min-h-0 md:col-span-6 md:h-full flex flex-col bg-[#FFFFFF] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-2xl p-3 sm:p-5 shadow-sm overflow-hidden">
             
             {/* Cabecera de la lista con botones de control en la misma línea */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E2E8F0] dark:border-[#2A2D34] shrink-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 md:pb-3 border-b border-[#E2E8F0] dark:border-[#2A2D34] shrink-0">
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <button
                   type="button"
                   onClick={handleOpenAddModal}
-                  className="px-3 h-[32px] rounded-lg bg-[#3B82F6] hover:bg-[#2563EB] text-white text-xs font-bold flex items-center gap-1 shadow-sm transition-all cursor-pointer"
+                  className="px-3 h-[30px] md:h-[32px] rounded-lg bg-[#3B82F6] hover:bg-[#2563EB] text-white text-xs font-bold flex items-center gap-1 shadow-sm transition-all cursor-pointer"
                   title="Añadir un nuevo canal"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -712,7 +712,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleExportJson}
-                  className="px-2.5 h-[32px] rounded-lg bg-[#F4F6F9] dark:bg-[#1C1E22] hover:border-[#93C5FD] dark:hover:border-[#4DA8FF] border border-[#E2E8F0] dark:border-[#2A2D34] text-[11px] font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] flex items-center gap-1 transition-colors cursor-pointer"
+                  className="px-2.5 h-[30px] md:h-[32px] rounded-lg bg-[#F4F6F9] dark:bg-[#1C1E22] hover:border-[#93C5FD] dark:hover:border-[#4DA8FF] border border-[#E2E8F0] dark:border-[#2A2D34] text-[11px] font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] flex items-center gap-1 transition-colors cursor-pointer"
                   title="Exportar JSON"
                 >
                   <Download className="w-3 h-3" />
@@ -722,7 +722,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="px-2.5 h-[32px] rounded-lg bg-[#F4F6F9] dark:bg-[#1C1E22] hover:border-[#93C5FD] dark:hover:border-[#4DA8FF] border border-[#E2E8F0] dark:border-[#2A2D34] text-[11px] font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] flex items-center gap-1 transition-colors cursor-pointer"
+                  className="px-2.5 h-[30px] md:h-[32px] rounded-lg bg-[#F4F6F9] dark:bg-[#1C1E22] hover:border-[#93C5FD] dark:hover:border-[#4DA8FF] border border-[#E2E8F0] dark:border-[#2A2D34] text-[11px] font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] flex items-center gap-1 transition-colors cursor-pointer"
                   title="Importar JSON"
                 >
                   <Upload className="w-3 h-3" />
@@ -732,7 +732,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleRestoreDefaults}
-                  className={`px-2.5 h-[32px] rounded-lg border text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer ${
+                  className={`px-2.5 h-[30px] md:h-[32px] rounded-lg border text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer ${
                     confirmRestorePending
                       ? 'bg-[#EF4444] text-white font-bold border-[#EF4444]'
                       : 'bg-[#F4F6F9] dark:bg-[#1C1E22] hover:border-[#93C5FD] dark:hover:border-[#4DA8FF] border-[#E2E8F0] dark:border-[#2A2D34] text-[#475569] dark:text-[#94A3B8]'
@@ -748,7 +748,7 @@ export default function App() {
             </div>
 
             {/* Lista scrollable de presets */}
-            <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar pt-3 pr-1 flex flex-col gap-2">
+            <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar pt-2.5 md:pt-3 pr-1 flex flex-col gap-2">
               {presets.map((preset) => {
                 const isSelected = preset.id === activePreset.id;
                 const isPresetPlaying = isSelected && isPlaying;
@@ -765,7 +765,7 @@ export default function App() {
                         handleSelectPreset(preset);
                       }
                     }}
-                    className={`group relative rounded-xl p-3 transition-all duration-150 flex items-center justify-between gap-3 cursor-pointer border ${
+                    className={`group relative rounded-xl p-2.5 md:p-3 transition-all duration-150 flex items-center justify-between gap-3 cursor-pointer border ${
                       isSelected
                         ? 'bg-[#EFF6FF] dark:bg-[#1C1E22] border-[#93C5FD] dark:border-[#4DA8FF] shadow-sm'
                         : 'bg-[#F4F6F9]/50 dark:bg-[#121316] hover:bg-[#EFF6FF]/40 dark:hover:bg-[#1C1E22] border-[#E2E8F0] dark:border-[#2A2D34] hover:border-[#93C5FD] dark:hover:border-[#4DA8FF]/60'
@@ -808,7 +808,7 @@ export default function App() {
                           e.stopPropagation();
                           setEditingPreset(preset);
                         }}
-                        className="w-9 h-9 rounded-lg bg-[#FFFFFF] dark:bg-[#16181C] hover:bg-[#EFF6FF] dark:hover:bg-[#2A2D34] border border-[#E2E8F0] dark:border-[#2A2D34] text-[#475569] dark:text-[#94A3B8] hover:text-[#3B82F6] dark:hover:text-[#4DA8FF] flex items-center justify-center transition-colors cursor-pointer"
+                        className="w-8 h-8 md:w-9 md:h-9 rounded-lg bg-[#FFFFFF] dark:bg-[#16181C] hover:bg-[#EFF6FF] dark:hover:bg-[#2A2D34] border border-[#E2E8F0] dark:border-[#2A2D34] text-[#475569] dark:text-[#94A3B8] hover:text-[#3B82F6] dark:hover:text-[#4DA8FF] flex items-center justify-center transition-colors cursor-pointer"
                         title={`Editar canal #${preset.numberLabel}`}
                       >
                         <Pencil className="w-3.5 h-3.5" />
@@ -820,135 +820,141 @@ export default function App() {
             </div>
           </div>
 
-          {/* DERECHA: Reproductor Dedicado con Espectro Hi-Fi Vertical (md:col-span-6) */}
-          <div className="md:col-span-6 h-full min-h-0 flex flex-col bg-[#FFFFFF] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-2xl p-4 sm:p-6 shadow-sm overflow-hidden justify-between">
+          {/* PANEL DEL REPRODUCTOR: Arriba compacto en móvil (order-1 shrink-0), Derecha en Tablet/Tesla (md:order-2 md:col-span-6) */}
+          <div className="order-1 md:order-2 shrink-0 md:col-span-6 md:h-full md:min-h-0 flex flex-col bg-[#FFFFFF] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-2xl p-3 md:p-4 sm:p-6 shadow-sm overflow-hidden justify-between gap-2 md:gap-4">
             
-            {/* Cabecera del Reproductor con Carátula y Metadatos */}
-            <div className="flex items-center gap-4">
-              <PresetAvatarSvg
-                initials={activePreset.initials}
-                color={activePreset.color}
-                numberLabel={activePreset.numberLabel}
-                size="xl"
-                isActive
-                isPlaying={isPlaying}
-              />
+            {/* 1. Cabecera del Reproductor con Carátula (48x48px en móvil, xl en md+) y Metadatos */}
+            <div className="flex items-center gap-3 md:gap-4 shrink-0">
+              <div className="md:hidden shrink-0">
+                <PresetAvatarSvg
+                  initials={activePreset.initials}
+                  color={activePreset.color}
+                  numberLabel={activePreset.numberLabel}
+                  size="md"
+                  isActive
+                  isPlaying={isPlaying}
+                />
+              </div>
+              <div className="hidden md:block shrink-0">
+                <PresetAvatarSvg
+                  initials={activePreset.initials}
+                  color={activePreset.color}
+                  numberLabel={activePreset.numberLabel}
+                  size="xl"
+                  isActive
+                  isPlaying={isPlaying}
+                />
+              </div>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 text-xs text-[#475569] dark:text-[#94A3B8] mb-1">
-                  <span className="font-mono font-bold text-[#3B82F6] dark:text-[#4DA8FF]">
+                <div className="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-[#475569] dark:text-[#94A3B8] mb-0.5 md:mb-1">
+                  <span className="font-mono font-bold text-[#3B82F6] dark:text-[#4DA8FF] shrink-0">
                     CANAL #{activePreset.numberLabel}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span className="truncate">{statusDetail}</span>
                 </div>
-                <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                <h2 className="text-base md:text-xl sm:text-2xl font-extrabold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] truncate leading-tight">
                   {activePreset.name}
                 </h2>
-                <p className="text-xs sm:text-sm text-[#475569] dark:text-[#94A3B8] truncate mt-1">
+                <p className="text-[11px] md:text-sm text-[#475569] dark:text-[#94A3B8] truncate mt-0.5 md:mt-1">
                   {activePreset.subtitle}
                 </p>
               </div>
             </div>
 
-            {/* Centro: Analizador de Espectro Hi-Fi Vertical Clásico */}
-            <div className="my-4 bg-[#F4F6F9] dark:bg-[#121316] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-2xl p-4 flex flex-col justify-between flex-1 min-h-0">
-              <div className="flex items-center justify-between text-xs text-[#475569] dark:text-[#94A3B8] mb-2">
-                <span className="font-mono font-semibold">
-                  {connectionMode === 'synth-backup'
-                    ? `SYNTH ENGINE • ${activePreset.synthProfile.tempo} BPM`
-                    : connectionMode === 'live-dsp'
-                      ? 'AUDIOCAR HI-FI SPECTRAL'
-                      : isPlaying
-                        ? 'STREAM VIVO 60FPS'
-                        : 'ESPECTRO EN ESPERA'}
+            {/* 2. Recuadro Compacto del Analizador de Espectro Vertical (h-16 en móvil, h-20 en md, lg:h-28 en panorámico) */}
+            <div className="shrink-0 flex flex-col gap-1 md:gap-1.5">
+              <div className="flex items-center justify-between text-[11px] md:text-xs text-[#475569] dark:text-[#94A3B8] px-1">
+                <span className="font-medium">
+                  Espectro de Onda en Tiempo Real
                 </span>
                 <span className="font-mono font-bold text-[#3B82F6] dark:text-[#4DA8FF]">
-                  EQ: {eqSettings.presetName}
+                  EQ: {eqSettings.low >= 0 ? `+${eqSettings.low}` : eqSettings.low} /{' '}
+                  {eqSettings.mid >= 0 ? `+${eqSettings.mid}` : eqSettings.mid} /{' '}
+                  {eqSettings.high >= 0 ? `+${eqSettings.high}` : eqSettings.high} dB
                 </span>
               </div>
 
-              <div className="flex-1 min-h-[140px] flex items-end">
+              <div className="h-16 md:h-20 lg:h-28 bg-[#F4F6F9] dark:bg-[#121316] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-xl md:rounded-2xl py-2 px-3 md:py-3 md:px-4 flex items-end overflow-hidden">
                 <VerticalHiFiSpectrum
                   engine={engineRef.current}
                   isPlaying={isPlaying}
                   isDark={isDark}
-                  className="w-full h-full min-h-[140px]"
+                  className="w-full h-full"
                   barCount={48}
                 />
               </div>
             </div>
 
-            {/* Parte Inferior: Controles de Transporte (Anterior, Play/Pausa, Siguiente) + Volumen */}
-            <div className="flex flex-col gap-3 shrink-0">
-              <div className="flex items-center justify-center gap-3">
-                <button
-                  type="button"
-                  onClick={handlePrevPreset}
-                  className="w-12 h-12 rounded-xl bg-[#F4F6F9] dark:bg-[#121316] hover:bg-[#EFF6FF] dark:hover:bg-[#2A2D34] border border-[#E2E8F0] dark:border-[#2A2D34] text-[#0F172A] dark:text-[#F8FAFC] flex items-center justify-center active:scale-95 transition-all cursor-pointer shadow-sm"
-                  aria-label="Canal Anterior"
-                >
-                  <SkipBack className="w-5 h-5" />
-                </button>
+            {/* 3. Botonera Principal de Transporte [Anterior] [Play/Pausa] [Siguiente] */}
+            <div className="flex items-center justify-center gap-2.5 md:gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={handlePrevPreset}
+                className="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-[#F4F6F9] dark:bg-[#121316] hover:bg-[#EFF6FF] dark:hover:bg-[#2A2D34] border border-[#E2E8F0] dark:border-[#2A2D34] text-[#0F172A] dark:text-[#F8FAFC] flex items-center justify-center active:scale-95 transition-all cursor-pointer shadow-sm"
+                aria-label="Canal Anterior"
+              >
+                <SkipBack className="w-4 h-4 md:w-5 md:h-5" />
+              </button>
 
-                <button
-                  type="button"
-                  onClick={handleTogglePlay}
-                  className="h-14 px-8 rounded-2xl font-bold text-base bg-[#3B82F6] hover:bg-[#2563EB] text-white flex items-center justify-center gap-3 shadow-lg active:scale-95 transition-all cursor-pointer"
-                  aria-label={isPlaying ? 'Pausar' : 'Sintonizar'}
-                >
-                  {isPlaying ? (
-                    <>
-                      <Pause className="w-6 h-6 fill-white" />
-                      <span>Pausar</span>
-                    </>
-                  ) : (
-                    <>
-                      <Play className="w-6 h-6 fill-white" />
-                      <span>Sintonizar</span>
-                    </>
-                  )}
-                </button>
+              <button
+                type="button"
+                onClick={handleTogglePlay}
+                className="h-10 md:h-14 px-5 md:px-8 rounded-xl md:rounded-2xl font-bold text-sm md:text-base bg-[#3B82F6] hover:bg-[#2563EB] text-white flex items-center justify-center gap-2 md:gap-3 shadow-lg active:scale-95 transition-all cursor-pointer"
+                aria-label={isPlaying ? 'Pausar' : 'Sintonizar'}
+              >
+                {isPlaying ? (
+                  <>
+                    <Pause className="w-4 h-4 md:w-6 md:h-6 fill-white" />
+                    <span>Pausar</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-4 h-4 md:w-6 md:h-6 fill-white" />
+                    <span>Sintonizar</span>
+                  </>
+                )}
+              </button>
 
-                <button
-                  type="button"
-                  onClick={handleNextPreset}
-                  className="w-12 h-12 rounded-xl bg-[#F4F6F9] dark:bg-[#121316] hover:bg-[#EFF6FF] dark:hover:bg-[#2A2D34] border border-[#E2E8F0] dark:border-[#2A2D34] text-[#0F172A] dark:text-[#F8FAFC] flex items-center justify-center active:scale-95 transition-all cursor-pointer shadow-sm"
-                  aria-label="Canal Siguiente"
-                >
-                  <SkipForward className="w-5 h-5" />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={handleNextPreset}
+                className="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-[#F4F6F9] dark:bg-[#121316] hover:bg-[#EFF6FF] dark:hover:bg-[#2A2D34] border border-[#E2E8F0] dark:border-[#2A2D34] text-[#0F172A] dark:text-[#F8FAFC] flex items-center justify-center active:scale-95 transition-all cursor-pointer shadow-sm"
+                aria-label="Canal Siguiente"
+              >
+                <SkipForward className="w-4 h-4 md:w-5 md:h-5" />
+              </button>
+            </div>
 
-              {/* Control de Volumen Maestro */}
-              <div className="flex items-center gap-3 bg-[#F4F6F9] dark:bg-[#121316] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-xl px-4 py-3">
-                <button
-                  type="button"
-                  onClick={handleToggleMute}
-                  className="w-8 h-8 rounded-lg hover:bg-[#E2E8F0]/60 dark:hover:bg-[#2A2D34] flex items-center justify-center text-[#475569] dark:text-[#94A3B8] cursor-pointer"
-                  aria-label="Silenciar"
-                >
-                  {isMuted || volume === 0 ? (
-                    <VolumeX className="w-4 h-4 text-[#EF4444]" />
-                  ) : (
-                    <Volume2 className="w-4 h-4 text-[#3B82F6] dark:text-[#4DA8FF]" />
-                  )}
-                </button>
+            {/* 4. Control de Volumen Maestro */}
+            <div className="flex items-center gap-2.5 md:gap-3 bg-[#F4F6F9] dark:bg-[#121316] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-xl px-3 py-1.5 md:px-4 md:py-3 shrink-0">
+              <button
+                type="button"
+                onClick={handleToggleMute}
+                className="w-7 h-7 md:w-8 md:h-8 rounded-lg hover:bg-[#E2E8F0]/60 dark:hover:bg-[#2A2D34] flex items-center justify-center text-[#475569] dark:text-[#94A3B8] cursor-pointer"
+                aria-label="Silenciar"
+              >
+                {isMuted || volume === 0 ? (
+                  <VolumeX className="w-4 h-4 text-[#EF4444]" />
+                ) : (
+                  <Volume2 className="w-4 h-4 text-[#3B82F6] dark:text-[#4DA8FF]" />
+                )}
+              </button>
 
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={isMuted ? 0 : volume}
-                  onChange={(e) => handleChangeVolume(Number(e.target.value))}
-                  className="monostream-slider w-full h-5"
-                  style={{ accentColor: '#3B82F6' }}
-                  aria-label="Volumen maestro"
-                />
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={isMuted ? 0 : volume}
+                onChange={(e) => handleChangeVolume(Number(e.target.value))}
+                className="monostream-slider w-full h-5"
+                style={{ accentColor: '#3B82F6' }}
+                aria-label="Volumen maestro"
+              />
 
-                <span className="font-mono text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC] w-10 text-right">
-                  {isMuted ? '0%' : `${volume}%`}
-                </span>
-              </div>
+              <span className="font-mono text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC] w-9 md:w-10 text-right">
+                {isMuted ? '0%' : `${volume}%`}
+              </span>
             </div>
 
           </div>
