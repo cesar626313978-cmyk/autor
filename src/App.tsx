@@ -6,7 +6,6 @@ import {
   Pause,
   Pencil,
   Play,
-  Radio,
   RotateCcw,
   SkipBack,
   SkipForward,
@@ -22,7 +21,7 @@ import {
   createMediaSessionArtworkDataUrl,
 } from './components/PresetAvatarSvg';
 import { PresetEditorModal } from './components/PresetEditorModal';
-import { SpectrumVisualizer } from './components/SpectrumVisualizer';
+import { VerticalHiFiSpectrum } from './components/VerticalHiFiSpectrum';
 import { INITIAL_20_PRESETS } from './data/presets';
 import { MonoStreamAudioEngine } from './services/audioEngine';
 import {
@@ -179,7 +178,6 @@ export default function App() {
     playRequestIdRef.current += 1;
     engineRef.current?.pause();
 
-    // Keep metadata intact on Tesla display and mark session as 'paused' (never 'none')
     if ('mediaSession' in navigator) {
       try {
         navigator.mediaSession.playbackState = 'paused';
@@ -318,7 +316,7 @@ export default function App() {
     engineRef.current?.setEqualizer(nextEq);
   }, []);
 
-  // 1. Register permanent MediaSession action handlers ONCE on mount using currentStationRef
+  // 1. Register permanent MediaSession action handlers ONCE on mount
   useEffect(() => {
     if (!('mediaSession' in navigator)) return;
 
@@ -344,12 +342,12 @@ export default function App() {
       try {
         navigator.mediaSession.setActionHandler(action, handler);
       } catch {
-        // Ignore unsupported mediaSession action in specific browser
+        // Ignore unsupported mediaSession action
       }
     }
   }, [playStationLive, pauseStationLive, handlePrevPreset, handleNextPreset]);
 
-  // 2. Keep MediaSession metadata and playbackState synced without ever clearing metadata on pause
+  // 2. Keep MediaSession metadata and playbackState synced
   useEffect(() => {
     if (!('mediaSession' in navigator)) return;
 
@@ -364,7 +362,7 @@ export default function App() {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: `${activePreset.name} (#${activePreset.numberLabel})`,
         artist: activePreset.subtitle,
-        album: 'MonoStream • Artistas & Grupos',
+        album: 'MonoStream • Canales 24/7 de un solo artista',
         artwork: [
           {
             src: artworkUrl,
@@ -415,7 +413,6 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleTogglePlay, handleNextPreset, handlePrevPreset]);
 
-  // Save edited preset button
   const handleSavePreset = (updated: PresetStation) => {
     setPresets((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
     setEditingPreset(null);
@@ -430,7 +427,6 @@ export default function App() {
     }
   };
 
-  // Restore original 20 factory presets without blocking confirm() dialog
   const handleRestoreDefaults = () => {
     if (!confirmRestorePending) {
       setConfirmRestorePending(true);
@@ -457,7 +453,6 @@ export default function App() {
     }
   };
 
-  // Export 20 Presets to portable JSON file
   const handleExportJson = () => {
     try {
       const payload = {
@@ -489,7 +484,6 @@ export default function App() {
     }
   };
 
-  // Import 20 Presets from JSON file
   const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -531,29 +525,24 @@ export default function App() {
   return (
     <div className="relative h-[100dvh] w-screen overflow-hidden bg-[#F4F6F9] dark:bg-[#121316] text-[#0F172A] dark:text-[#F8FAFC] flex flex-col select-none transition-colors duration-200">
       {/* ==========================================================================
-          ZONA A: BLOQUE SUPERIOR COMPLETAMENTE FIJO (shrink-0)
-          1. Cabecera Superior de 64px (sin botón/modo Drive)
-          2. Reproductor Principal Fijo con Espectro de Onda Bicolor (#3B82F6 / #EF4444)
-          3. Cajón Desplegable del Ecualizador 3B (oculto por defecto)
+          CABECERA SUPERIOR UNIFICADA (AudioCar Radio / MonoStream style)
+          - Izq: Logo + MonoStream + subtítulo
+          - Centro: Botón [Inicio]
+          - Der: Botón [Ecualizador 3B] + Botón [Modo Día/Noche]
       ========================================================================== */}
       <header className="relative z-20 shrink-0 bg-[#FFFFFF] dark:bg-[#1C1E22] border-b border-[#E2E8F0] dark:border-[#2A2D34] shadow-sm transition-colors duration-200">
-        {/* 1. Cabecera Superior Unificada */}
-        <div className="max-w-7xl mx-auto h-[58px] sm:h-[64px] px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 border-b border-[#E2E8F0] dark:border-[#2A2D34] overflow-hidden">
-          {/* Izquierda: Logo redondeado + título MonoStream (subtítulo Canales 24/7 de un solo artista) */}
+        <div className="max-w-7xl mx-auto h-[58px] sm:h-[64px] px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
+          {/* Izquierda: Logo + Título */}
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 shrink-0">
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-slate-950 border border-emerald-500/40 shadow-[0_0_15px_rgba(16,185,129,0.35)] flex items-center justify-center shrink-0 overflow-hidden relative">
               <svg viewBox="0 0 40 40" className="w-full h-full text-emerald-400" fill="none" xmlns="http://www.w3.org/2000/svg">
-                {/* Background silhouettes / soundwaves / dots */}
                 <circle cx="20" cy="20" r="18" fill="#064e3b" fillOpacity="0.35"/>
                 <path d="M10 30 C13 25 15 28 20 25 C25 28 27 25 30 30" stroke="#10b981" strokeWidth="1" strokeOpacity="0.5" fill="none"/>
                 <circle cx="14" cy="11" r="1" fill="#34d399" fillOpacity="0.6"/>
                 <circle cx="26" cy="11" r="1" fill="#34d399" fillOpacity="0.6"/>
-                {/* Headband */}
                 <path d="M11 18 C11 9 29 9 29 18" stroke="#10b981" strokeWidth="2.5" strokeLinecap="round"/>
-                {/* Earcups */}
                 <rect x="7.5" y="15" width="5" height="11" rx="2.5" fill="#10b981"/>
                 <rect x="27.5" y="15" width="5" height="11" rx="2.5" fill="#10b981"/>
-                {/* Vintage Mic */}
                 <rect x="17" y="12" width="6" height="11" rx="3" fill="#34d399" stroke="#065f46" strokeWidth="1"/>
                 <line x1="17" y1="15" x2="23" y2="15" stroke="#065f46" strokeWidth="0.8"/>
                 <line x1="17" y1="18" x2="23" y2="18" stroke="#065f46" strokeWidth="0.8"/>
@@ -573,8 +562,8 @@ export default function App() {
             </div>
           </div>
 
-          {/* Centro: Botón [Inicio / Hub] (https://www.audio-car.es) + estado (EN VIVO / STANDBY) */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Derecha: Botón [Inicio] + Botón [Ecualizador 3B] + Botón [Modo Día/Noche] */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <a
               href="https://www.audio-car.es"
               target="_top"
@@ -583,27 +572,8 @@ export default function App() {
             >
               <Home className="w-3.5 h-3.5 text-[#3B82F6] dark:text-[#4DA8FF] shrink-0" />
               <span>Inicio</span>
-              <span className="hidden sm:inline">/ Hub</span>
             </a>
 
-            <div
-              className={`hidden sm:flex h-[38px] px-3 rounded-[10px] border text-xs font-mono font-bold items-center gap-2 whitespace-nowrap shrink-0 ${
-                isPlaying
-                  ? 'bg-[#EFF6FF] dark:bg-[#3B82F6]/15 border-[#93C5FD] dark:border-[#3B82F6]/50 text-[#3B82F6] dark:text-[#4DA8FF]'
-                  : 'bg-[#F4F6F9] dark:bg-[#16181C] border-[#E2E8F0] dark:border-[#2A2D34] text-[#475569] dark:text-[#94A3B8]'
-              }`}
-            >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  isPlaying ? 'bg-[#EF4444]' : 'bg-[#94A3B8]'
-                }`}
-              />
-              <span>{isPlaying ? 'EN VIVO' : 'STANDBY'}</span>
-            </div>
-          </div>
-
-          {/* Derecha: Botón [Ecualizador 3B] + Botón [Modo Día] / [Modo Noche] */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setIsEqOpen((prev) => !prev)}
@@ -640,74 +610,224 @@ export default function App() {
           </div>
         </div>
 
-        {/* 2. Reproductor Principal Fijo */}
-        <div className="max-w-7xl mx-auto px-3 py-2.5 sm:px-6 sm:py-3.5">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-4 items-center">
-            {/* Izquierda: Avatar Dinámico (#01-#20) + Jerarquía Tipográfica Clara */}
-            <div className="lg:col-span-4 flex items-center gap-3.5 min-w-0">
+        {/* Cajón Desplegable del Ecualizador */}
+        <EqualizerDrawer
+          isOpen={isEqOpen}
+          eqSettings={eqSettings}
+          accentColor="#3B82F6"
+          onChangeEQ={handleChangeEQ}
+          onClose={() => setIsEqOpen(false)}
+        />
+      </header>
+
+      {/* ==========================================================================
+          ZONA PRINCIPAL 50/50 SPLIT SCREEN
+          - Izquierda: Explorador / Parrilla de los 20 Canales de Artistas
+          - Derecha: Reproductor Dedicado con Espectro Hi-Fi Vertical + Controles
+      ========================================================================== */}
+      <main className="relative z-10 flex-1 min-h-0 overflow-hidden px-3 py-3 sm:px-6 sm:py-5">
+        <div className="max-w-7xl mx-auto h-full grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+          
+          {/* IZQUIERDA: Lista de 20 Presets / Canales (lg:col-span-6) */}
+          <div className="lg:col-span-6 h-full flex flex-col bg-[#FFFFFF] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-2xl p-3.5 sm:p-5 shadow-sm overflow-hidden">
+            
+            {/* Cabecera de la lista + Botones de gestión JSON */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E2E8F0] dark:border-[#2A2D34] shrink-0">
+              <div className="flex items-center gap-2">
+                <span className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+                  Catálogo de Canales (20 Artistas)
+                </span>
+                <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#EFF6FF] dark:bg-[#3B82F6]/15 text-[#3B82F6] dark:text-[#4DA8FF]">
+                  ACTIVO
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={handleImportJson}
+                  className="hidden"
+                />
+
+                <button
+                  type="button"
+                  onClick={handleExportJson}
+                  className="px-2.5 h-[32px] rounded-lg bg-[#F4F6F9] dark:bg-[#1C1E22] hover:border-[#93C5FD] dark:hover:border-[#4DA8FF] border border-[#E2E8F0] dark:border-[#2A2D34] text-[11px] font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] flex items-center gap-1 transition-colors cursor-pointer"
+                  title="Exportar JSON"
+                >
+                  <Download className="w-3 h-3" />
+                  <span className="hidden sm:inline">Exportar</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="px-2.5 h-[32px] rounded-lg bg-[#F4F6F9] dark:bg-[#1C1E22] hover:border-[#93C5FD] dark:hover:border-[#4DA8FF] border border-[#E2E8F0] dark:border-[#2A2D34] text-[11px] font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] flex items-center gap-1 transition-colors cursor-pointer"
+                  title="Importar JSON"
+                >
+                  <Upload className="w-3 h-3" />
+                  <span className="hidden sm:inline">Importar</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleRestoreDefaults}
+                  className={`px-2.5 h-[32px] rounded-lg border text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer ${
+                    confirmRestorePending
+                      ? 'bg-[#EF4444] text-white font-bold border-[#EF4444]'
+                      : 'bg-[#F4F6F9] dark:bg-[#1C1E22] hover:border-[#93C5FD] dark:hover:border-[#4DA8FF] border-[#E2E8F0] dark:border-[#2A2D34] text-[#475569] dark:text-[#94A3B8]'
+                  }`}
+                  title="Restaurar 20 originales"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span className="hidden sm:inline">
+                    {confirmRestorePending ? 'Confirmar' : 'Restaurar'}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {/* Lista scrollable de presets */}
+            <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar pt-3 pr-1 flex flex-col gap-2">
+              {presets.map((preset) => {
+                const isSelected = preset.id === activePreset.id;
+                const isPresetPlaying = isSelected && isPlaying;
+
+                return (
+                  <div
+                    key={preset.id}
+                    onClick={() => handleSelectPreset(preset)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleSelectPreset(preset);
+                      }
+                    }}
+                    className={`group relative rounded-xl p-3 transition-all duration-150 flex items-center justify-between gap-3 cursor-pointer border ${
+                      isSelected
+                        ? 'bg-[#EFF6FF] dark:bg-[#1C1E22] border-[#93C5FD] dark:border-[#4DA8FF] shadow-sm'
+                        : 'bg-[#F4F6F9]/50 dark:bg-[#121316] hover:bg-[#EFF6FF]/40 dark:hover:bg-[#1C1E22] border-[#E2E8F0] dark:border-[#2A2D34] hover:border-[#93C5FD] dark:hover:border-[#4DA8FF]/60'
+                    }`}
+                    aria-label={`Canal ${preset.numberLabel}: ${preset.name}`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <PresetAvatarSvg
+                        initials={preset.initials}
+                        color={preset.color}
+                        numberLabel={preset.numberLabel}
+                        size="md"
+                        isActive={isSelected}
+                        isPlaying={isPresetPlaying}
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-mono font-bold text-[#3B82F6] dark:text-[#4DA8FF]">
+                            #{preset.numberLabel}
+                          </span>
+                          <h3 className="text-sm sm:text-base font-bold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                            {preset.name}
+                          </h3>
+                        </div>
+                        <p className="text-xs text-[#475569] dark:text-[#94A3B8] truncate mt-0.5">
+                          {preset.subtitle}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {isPresetPlaying && (
+                        <span className="font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-[#3B82F6] text-white">
+                          VIVO
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditingPreset(preset);
+                        }}
+                        className="w-9 h-9 rounded-lg bg-[#FFFFFF] dark:bg-[#16181C] hover:bg-[#EFF6FF] dark:hover:bg-[#2A2D34] border border-[#E2E8F0] dark:border-[#2A2D34] text-[#475569] dark:text-[#94A3B8] hover:text-[#3B82F6] dark:hover:text-[#4DA8FF] flex items-center justify-center transition-colors cursor-pointer"
+                        title={`Editar canal #${preset.numberLabel}`}
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* DERECHA: Reproductor Dedicado con Espectro Hi-Fi Vertical (lg:col-span-6) */}
+          <div className="lg:col-span-6 h-full flex flex-col bg-[#FFFFFF] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-2xl p-4 sm:p-6 shadow-sm overflow-hidden justify-between">
+            
+            {/* Cabecera del Reproductor con Carátula y Metadatos */}
+            <div className="flex items-center gap-4">
               <PresetAvatarSvg
                 initials={activePreset.initials}
                 color={activePreset.color}
                 numberLabel={activePreset.numberLabel}
-                size="lg"
+                size="xl"
                 isActive
                 isPlaying={isPlaying}
               />
-
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 text-xs text-[#475569] dark:text-[#94A3B8]">
+                <div className="flex items-center gap-2 text-xs text-[#475569] dark:text-[#94A3B8] mb-1">
                   <span className="font-mono font-bold text-[#3B82F6] dark:text-[#4DA8FF]">
                     CANAL #{activePreset.numberLabel}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span className="truncate">{statusDetail}</span>
                 </div>
-
-                <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] truncate mt-0.5">
+                <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] truncate">
                   {activePreset.name}
-                </h1>
-
-                <p className="text-xs sm:text-sm text-[#475569] dark:text-[#94A3B8] truncate">
+                </h2>
+                <p className="text-xs sm:text-sm text-[#475569] dark:text-[#94A3B8] truncate mt-1">
                   {activePreset.subtitle}
                 </p>
               </div>
             </div>
 
-            {/* Centro: Visualizador de Espectro Bicolor (#3B82F6 / #EF4444) a 60fps */}
-            <div className="lg:col-span-4 bg-[#F4F6F9] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-xl px-3.5 py-2 flex flex-col justify-center">
-              <div className="flex items-center justify-between text-[11px] text-[#475569] dark:text-[#94A3B8] mb-1">
-                <span className="font-mono">
+            {/* Centro: Analizador de Espectro Hi-Fi Vertical Clásico */}
+            <div className="my-4 bg-[#F4F6F9] dark:bg-[#121316] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-2xl p-4 flex flex-col justify-between flex-1 min-h-0">
+              <div className="flex items-center justify-between text-xs text-[#475569] dark:text-[#94A3B8] mb-2">
+                <span className="font-mono font-semibold">
                   {connectionMode === 'synth-backup'
                     ? `SYNTH ENGINE • ${activePreset.synthProfile.tempo} BPM`
                     : connectionMode === 'live-dsp'
-                      ? 'AUDIOCAR DSP • 60FPS'
+                      ? 'AUDIOCAR HI-FI SPECTRAL'
                       : isPlaying
-                        ? 'STREAM DIRECTO • 60FPS'
-                        : 'ESPECTRO EN REPOSO'}
+                        ? 'STREAM VIVO 60FPS'
+                        : 'ESPECTRO EN ESPERA'}
                 </span>
-                <span className="font-mono font-semibold text-[#3B82F6] dark:text-[#4DA8FF]">
+                <span className="font-mono font-bold text-[#3B82F6] dark:text-[#4DA8FF]">
                   EQ: {eqSettings.presetName}
                 </span>
               </div>
-              <SpectrumVisualizer
-                engine={engineRef.current}
-                accentColor={activePreset.color}
-                isPlaying={isPlaying}
-                isDark={isDark}
-                className="w-full h-9 sm:h-11"
-                barCount={32}
-              />
+
+              <div className="flex-1 min-h-[140px] flex items-end">
+                <VerticalHiFiSpectrum
+                  engine={engineRef.current}
+                  isPlaying={isPlaying}
+                  isDark={isDark}
+                  className="w-full h-full min-h-[140px]"
+                  barCount={48}
+                />
+              </div>
             </div>
 
-            {/* Derecha: Controles Táctiles Principales (>= 48px) + Control de Volumen Maestro */}
-            <div className="lg:col-span-4 flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-2.5 sm:gap-3">
-              <div className="flex items-center gap-2">
+            {/* Parte Inferior: Controles de Transporte (Anterior, Play/Pausa, Siguiente) + Volumen */}
+            <div className="flex flex-col gap-3 shrink-0">
+              <div className="flex items-center justify-center gap-3">
                 <button
                   type="button"
                   onClick={handlePrevPreset}
-                  className="min-w-[46px] min-h-[46px] sm:min-w-[48px] sm:min-h-[48px] rounded-[10px] bg-[#FFFFFF] dark:bg-[#16181C] hover:bg-[#EFF6FF] dark:hover:bg-[#22252B] border border-[#E2E8F0] dark:border-[#2A2D34] text-[#0F172A] dark:text-[#F8FAFC] flex items-center justify-center active:scale-95 transition-all cursor-pointer"
-                  aria-label="Emisora Anterior"
-                  title="Anterior (Flecha Izquierda)"
+                  className="w-12 h-12 rounded-xl bg-[#F4F6F9] dark:bg-[#121316] hover:bg-[#EFF6FF] dark:hover:bg-[#2A2D34] border border-[#E2E8F0] dark:border-[#2A2D34] text-[#0F172A] dark:text-[#F8FAFC] flex items-center justify-center active:scale-95 transition-all cursor-pointer shadow-sm"
+                  aria-label="Canal Anterior"
                 >
                   <SkipBack className="w-5 h-5" />
                 </button>
@@ -715,17 +835,17 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleTogglePlay}
-                  className="min-h-[46px] sm:min-h-[48px] px-5 rounded-[10px] font-bold text-sm bg-[#3B82F6] hover:bg-[#2563EB] text-white flex items-center justify-center gap-2 shadow-md active:scale-95 transition-all whitespace-nowrap shrink-0 cursor-pointer"
-                  aria-label={isPlaying ? 'Pausar emisora' : 'Sintonizar emisora'}
+                  className="h-14 px-8 rounded-2xl font-bold text-base bg-[#3B82F6] hover:bg-[#2563EB] text-white flex items-center justify-center gap-3 shadow-lg active:scale-95 transition-all cursor-pointer"
+                  aria-label={isPlaying ? 'Pausar' : 'Sintonizar'}
                 >
                   {isPlaying ? (
                     <>
-                      <Pause className="w-5 h-5 fill-white" />
+                      <Pause className="w-6 h-6 fill-white" />
                       <span>Pausar</span>
                     </>
                   ) : (
                     <>
-                      <Play className="w-5 h-5 fill-white" />
+                      <Play className="w-6 h-6 fill-white" />
                       <span>Sintonizar</span>
                     </>
                   )}
@@ -734,21 +854,20 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleNextPreset}
-                  className="min-w-[46px] min-h-[46px] sm:min-w-[48px] sm:min-h-[48px] rounded-[10px] bg-[#FFFFFF] dark:bg-[#16181C] hover:bg-[#EFF6FF] dark:hover:bg-[#22252B] border border-[#E2E8F0] dark:border-[#2A2D34] text-[#0F172A] dark:text-[#F8FAFC] flex items-center justify-center active:scale-95 transition-all cursor-pointer"
-                  aria-label="Siguiente Emisora"
-                  title="Siguiente (Flecha Derecha)"
+                  className="w-12 h-12 rounded-xl bg-[#F4F6F9] dark:bg-[#121316] hover:bg-[#EFF6FF] dark:hover:bg-[#2A2D34] border border-[#E2E8F0] dark:border-[#2A2D34] text-[#0F172A] dark:text-[#F8FAFC] flex items-center justify-center active:scale-95 transition-all cursor-pointer shadow-sm"
+                  aria-label="Canal Siguiente"
                 >
                   <SkipForward className="w-5 h-5" />
                 </button>
               </div>
 
               {/* Control de Volumen Maestro */}
-              <div className="flex items-center gap-2 bg-[#F4F6F9] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-[10px] px-2.5 py-1.5 min-h-[46px] sm:min-h-[48px] flex-1 sm:flex-initial sm:w-44">
+              <div className="flex items-center gap-3 bg-[#F4F6F9] dark:bg-[#121316] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-xl px-4 py-3">
                 <button
                   type="button"
                   onClick={handleToggleMute}
-                  className="w-8 h-8 rounded-lg hover:bg-[#E2E8F0]/60 dark:hover:bg-[#2A2D34] flex items-center justify-center text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] shrink-0 cursor-pointer"
-                  aria-label={isMuted ? 'Activar audio' : 'Silenciar audio'}
+                  className="w-8 h-8 rounded-lg hover:bg-[#E2E8F0]/60 dark:hover:bg-[#2A2D34] flex items-center justify-center text-[#475569] dark:text-[#94A3B8] cursor-pointer"
+                  aria-label="Silenciar"
                 >
                   {isMuted || volume === 0 ? (
                     <VolumeX className="w-4 h-4 text-[#EF4444]" />
@@ -768,176 +887,25 @@ export default function App() {
                   aria-label="Volumen maestro"
                 />
 
-                <span className="font-mono text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC] w-9 text-right shrink-0">
+                <span className="font-mono text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC] w-10 text-right">
                   {isMuted ? '0%' : `${volume}%`}
                 </span>
               </div>
             </div>
-          </div>
-        </div>
 
-        {/* 3. Cajón Desplegable del Ecualizador */}
-        <EqualizerDrawer
-          isOpen={isEqOpen}
-          eqSettings={eqSettings}
-          accentColor="#3B82F6"
-          onChangeEQ={handleChangeEQ}
-          onClose={() => setIsEqOpen(false)}
-        />
-      </header>
-
-      {/* ==========================================================================
-          ZONA B: ÁREA INFERIOR CON SCROLL INDEPENDIENTE (flex-1 min-h-0 overflow-y-auto)
-          Contiene exclusivamente la parrilla fija de 20 botones (#01 a #20):
-          - Móvil: 2 columnas
-          - Tablet: 4 columnas
-          - Escritorio / Pantalla Coche: 5 columnas (4 filas x 5 columnas = 20 botones)
-      ========================================================================== */}
-      <main className="relative z-10 flex-1 min-h-0 overflow-y-auto custom-scrollbar px-3 py-3 sm:px-6 sm:py-5">
-        <div className="max-w-7xl mx-auto flex flex-col gap-3.5">
-          {/* Cabecera de la Rejilla: Título + Exportar/Importar JSON + Restaurar 20 originales */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs text-[#475569] dark:text-[#94A3B8]">
-              <span className="font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-                20 Canales Dedicados • Sin Publicidad
-              </span>
-              <span aria-hidden="true" className="hidden sm:inline">
-                ·
-              </span>
-              <span className="hidden sm:inline">
-                Pulsa un artista para sintonizar o ✎ para asignar otra emisora
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="application/json,.json"
-                onChange={handleImportJson}
-                className="hidden"
-              />
-
-              <button
-                type="button"
-                onClick={handleExportJson}
-                className="px-3 h-[34px] rounded-[10px] bg-[#FFFFFF] dark:bg-[#16181C] hover:border-[#93C5FD] dark:hover:border-[#4DA8FF] border border-[#E2E8F0] dark:border-[#2A2D34] text-xs font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                title="Descargar copia de seguridad JSON de tus 20 botones"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Exportar JSON</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="px-3 h-[34px] rounded-[10px] bg-[#FFFFFF] dark:bg-[#16181C] hover:border-[#93C5FD] dark:hover:border-[#4DA8FF] border border-[#E2E8F0] dark:border-[#2A2D34] text-xs font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                title="Cargar copia de seguridad JSON de 20 botones"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                <span>Importar JSON</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleRestoreDefaults}
-                className={`px-3 h-[34px] rounded-[10px] border text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  confirmRestorePending
-                    ? 'bg-[#EF4444] text-white font-bold border-[#EF4444]'
-                    : 'bg-[#FFFFFF] dark:bg-[#16181C] hover:border-[#93C5FD] dark:hover:border-[#4DA8FF] border-[#E2E8F0] dark:border-[#2A2D34] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC]'
-                }`}
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>
-                  {confirmRestorePending
-                    ? 'Confirmar restauración (20)'
-                    : 'Restaurar 20 originales'}
-                </span>
-              </button>
-            </div>
           </div>
 
-          {/* Parrilla Fija de 20 Botones (#01 a #20): 2 cols Móvil, 4 Tablet, 5 Escritorio */}
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-3.5 pb-6">
-            {presets.map((preset) => {
-              const isSelected = preset.id === activePreset.id;
-              const isPresetPlaying = isSelected && isPlaying;
-
-              return (
-                <div
-                  key={preset.id}
-                  onClick={() => handleSelectPreset(preset)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      handleSelectPreset(preset);
-                    }
-                  }}
-                  className={`group relative rounded-2xl p-3.5 sm:p-4 transition-all duration-150 flex flex-col justify-between min-h-[118px] sm:min-h-[126px] cursor-pointer border ${
-                    isSelected
-                      ? 'bg-[#EFF6FF] dark:bg-[#1C1E22] border-[#93C5FD] dark:border-[#4DA8FF] shadow-md'
-                      : 'bg-[#FFFFFF] dark:bg-[#16181C] hover:bg-[#EFF6FF]/50 dark:hover:bg-[#1C1E22] border-[#E2E8F0] dark:border-[#2A2D34] hover:border-[#93C5FD] dark:hover:border-[#4DA8FF]/60'
-                  }`}
-                  aria-label={`Botón ${preset.numberLabel}: ${preset.name}. ${preset.subtitle}`}
-                >
-                  {/* Top Row of Card: Dynamic SVG Avatar + Edit Pencil Button (✎) */}
-                  <div className="flex items-start justify-between gap-2">
-                    <PresetAvatarSvg
-                      initials={preset.initials}
-                      color={preset.color}
-                      numberLabel={preset.numberLabel}
-                      size="md"
-                      isActive={isSelected}
-                      isPlaying={isPresetPlaying}
-                    />
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setEditingPreset(preset);
-                      }}
-                      className="min-w-[36px] min-h-[36px] -mt-1 -mr-1 rounded-[10px] bg-[#F4F6F9] dark:bg-[#1C1E22] hover:bg-[#EFF6FF] dark:hover:bg-[#2A2D34] border border-[#E2E8F0] dark:border-[#2A2D34] text-[#475569] dark:text-[#94A3B8] hover:text-[#3B82F6] dark:hover:text-[#4DA8FF] flex items-center justify-center transition-colors cursor-pointer"
-                      title={`Editar botón #${preset.numberLabel} (${preset.name})`}
-                      aria-label={`Editar botón #${preset.numberLabel} ${preset.name}`}
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-
-                  {/* Bottom Row of Card: Nombre del botón en grande + Emisora en pequeñito debajo */}
-                  <div className="mt-3 min-w-0">
-                    <div className="flex items-center justify-between gap-1.5">
-                      <h3 className="text-sm sm:text-base font-bold text-[#0F172A] dark:text-[#F8FAFC] truncate">
-                        {preset.name}
-                      </h3>
-                      {isPresetPlaying && (
-                        <span className="font-mono text-[10px] font-bold uppercase shrink-0 text-[#3B82F6] dark:text-[#4DA8FF]">
-                          ON AIR
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-[#475569] dark:text-[#94A3B8] truncate mt-0.5">
-                      {preset.subtitle}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
         </div>
       </main>
 
-      {/* Modal Editor por Botón con Buscador Global Radio Browser (+35.000 Emisoras) */}
+      {/* Modal Editor por Botón */}
       <PresetEditorModal
         preset={editingPreset}
         onClose={() => setEditingPreset(null)}
         onSave={handleSavePreset}
       />
 
-      {/* Notificaciones Toast Flotantes No Intrusivas */}
+      {/* Notificaciones Toast */}
       {toasts.length > 0 && (
         <div
           className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"
