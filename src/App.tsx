@@ -680,11 +680,11 @@ export default function App() {
           - Izquierda: Explorador / Parrilla de los 20 Canales de Artistas
           - Derecha: Reproductor Dedicado con Espectro Hi-Fi Vertical + Controles
       ========================================================================== */}
-      <main className="relative z-10 flex-1 min-h-0 overflow-hidden px-3 py-3 sm:px-6 sm:py-5">
-        <div className="max-w-7xl mx-auto h-full grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+      <main className="relative z-10 flex-1 min-h-0 overflow-y-auto md:overflow-hidden px-3 py-3 sm:px-6 sm:py-5">
+        <div className="max-w-7xl mx-auto h-full grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
           
-          {/* IZQUIERDA: Lista de 20 Presets / Canales (lg:col-span-6) */}
-          <div className="lg:col-span-6 h-full flex flex-col bg-[#FFFFFF] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-2xl p-3.5 sm:p-5 shadow-sm overflow-hidden">
+          {/* IZQUIERDA: Lista de Presets / Canales (md:col-span-6) */}
+          <div className="md:col-span-6 h-full min-h-0 flex flex-col bg-[#FFFFFF] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-2xl p-3.5 sm:p-5 shadow-sm overflow-hidden">
             
             {/* Cabecera de la lista con botones de control en la misma línea */}
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E2E8F0] dark:border-[#2A2D34] shrink-0">
@@ -820,8 +820,8 @@ export default function App() {
             </div>
           </div>
 
-          {/* DERECHA: Reproductor Dedicado con Espectro Hi-Fi Vertical (lg:col-span-6) */}
-          <div className="lg:col-span-6 h-full flex flex-col bg-[#FFFFFF] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-2xl p-4 sm:p-6 shadow-sm overflow-hidden justify-between">
+          {/* DERECHA: Reproductor Dedicado con Espectro Hi-Fi Vertical (md:col-span-6) */}
+          <div className="md:col-span-6 h-full min-h-0 flex flex-col bg-[#FFFFFF] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-2xl p-4 sm:p-6 shadow-sm overflow-hidden justify-between">
             
             {/* Cabecera del Reproductor con Carátula y Metadatos */}
             <div className="flex items-center gap-4">
