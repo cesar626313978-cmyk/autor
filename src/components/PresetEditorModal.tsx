@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Globe, Loader2, Radio, Search, X } from 'lucide-react';
+import { Check, Globe, Loader2, Radio, Search, Trash2, X } from 'lucide-react';
 import {
   EDITOR_THEME_COLORS,
   QUICK_SEARCH_CHIPS,
@@ -12,14 +12,18 @@ import { PresetAvatarSvg } from './PresetAvatarSvg';
 
 interface PresetEditorModalProps {
   preset: PresetStation | null;
+  isAdd?: boolean;
   onClose: () => void;
-  onSave: (updated: PresetStation) => void;
+  onSave: (updated: PresetStation, isNew: boolean) => void;
+  onDelete?: (id: number) => void;
 }
 
 export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
   preset,
+  isAdd = false,
   onClose,
   onSave,
+  onDelete,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [results, setResults] = useState<RadioBrowserStation[]>([]);
@@ -30,6 +34,7 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
   const [initials, setInitials] = useState('');
   const [streamUrl, setStreamUrl] = useState('');
   const [color, setColor] = useState('#3B82F6');
+  const [confirmDeletePending, setConfirmDeletePending] = useState(false);
 
   useEffect(() => {
     if (preset) {
@@ -39,9 +44,13 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
       setStreamUrl(preset.streamUrl);
       setColor(preset.color);
       setSearchQuery(preset.name);
-      performSearch(preset.name);
+      if (!isAdd) {
+        performSearch(preset.name);
+      } else {
+        performSearch('Queen');
+      }
     }
-  }, [preset]);
+  }, [preset, isAdd]);
 
   const performSearch = async (query: string) => {
     setIsSearching(true);
@@ -98,21 +107,24 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmedName = name.trim() || `Canal #${preset.numberLabel}`;
+    const trimmedName = name.trim() || 'Nuevo Artista';
     const trimmedSubtitle = subtitle.trim() || 'Emisora Personalizada • Directo';
     const trimmedInitials =
       initials.trim().slice(0, 3).toUpperCase() || generateInitials(trimmedName);
     const trimmedUrl = streamUrl.trim() || preset.streamUrl;
 
-    onSave({
-      ...preset,
-      name: trimmedName,
-      subtitle: trimmedSubtitle,
-      initials: trimmedInitials,
-      streamUrl: trimmedUrl,
-      color,
-      searchQuery: trimmedName,
-    });
+    onSave(
+      {
+        ...preset,
+        name: trimmedName,
+        subtitle: trimmedSubtitle,
+        initials: trimmedInitials,
+        streamUrl: trimmedUrl,
+        color,
+        searchQuery: trimmedName,
+      },
+      isAdd
+    );
   };
 
   return (
@@ -138,7 +150,7 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
                 id="modal-editor-title"
                 className="text-base sm:text-lg font-bold text-[#0F172A] dark:text-[#F8FAFC]"
               >
-                Configurar Botón #{preset.numberLabel}
+                {isAdd ? 'Añadir Nuevo Canal' : `Configurar Botón #${preset.numberLabel}`}
               </h2>
               <p className="text-xs text-[#475569] dark:text-[#94A3B8]">
                 Busca entre +35.000 emisoras globales o personaliza manualmente el canal
@@ -156,7 +168,7 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
           </button>
         </div>
 
-        {/* Modal Body: Two Columns on Desktop (Step 1 Search + Step 2 Manual Form) */}
+        {/* Modal Body */}
         <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-5 grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Paso 1: Buscador Global Radio Browser (+35.000 Emisoras) */}
           <div className="lg:col-span-7 flex flex-col gap-3">
@@ -261,12 +273,12 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
             className="lg:col-span-5 flex flex-col gap-3.5 bg-[#F4F6F9] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-xl p-4"
           >
             <span className="text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-              2. Personalización del Botón #{preset.numberLabel}
+              2. Personalización del Canal #{preset.numberLabel}
             </span>
 
             <div>
               <label className="block text-xs font-medium text-[#475569] dark:text-[#94A3B8] mb-1">
-                Nombre del Botón (Título Principal Grande)
+                Nombre del Canal (Título Principal Grande)
               </label>
               <input
                 type="text"
@@ -279,7 +291,7 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
                     setInitials(generateInitials(e.target.value));
                   }
                 }}
-                placeholder="Ej. Julio Iglesias"
+                placeholder="Ej. Queen"
                 className="w-full h-10 px-3 rounded-lg bg-[#FFFFFF] dark:bg-[#1C1E22] border border-[#E2E8F0] dark:border-[#2A2D34] text-sm text-[#0F172A] dark:text-[#F8FAFC] focus:outline-none focus:border-[#3B82F6]"
               />
             </div>
@@ -294,7 +306,7 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
                 maxLength={54}
                 value={subtitle}
                 onChange={(e) => setSubtitle(e.target.value)}
-                placeholder="Ej. Julio Eterno FM • España"
+                placeholder="Ej. Queen • Reino Unido"
                 className="w-full h-10 px-3 rounded-lg bg-[#FFFFFF] dark:bg-[#1C1E22] border border-[#E2E8F0] dark:border-[#2A2D34] text-sm text-[#0F172A] dark:text-[#F8FAFC] focus:outline-none focus:border-[#3B82F6]"
               />
             </div>
@@ -368,10 +380,10 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
                 />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-bold text-[#0F172A] dark:text-[#F8FAFC] truncate">
-                    {name || `Botón #${preset.numberLabel}`}
+                    {name || `Canal #${preset.numberLabel}`}
                   </p>
                   <p className="text-xs text-[#475569] dark:text-[#94A3B8] truncate">
-                    {subtitle || 'Subtítulo de la emisora'}
+                    {subtitle || 'Subtítulo del canal'}
                   </p>
                 </div>
               </div>
@@ -380,21 +392,48 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="px-5 py-3.5 border-t border-[#E2E8F0] dark:border-[#2A2D34] bg-[#F4F6F9] dark:bg-[#16181C] flex items-center justify-end gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 h-[38px] rounded-[10px] bg-[#FFFFFF] dark:bg-[#1C1E22] border border-[#E2E8F0] dark:border-[#2A2D34] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] text-xs font-semibold transition-colors cursor-pointer"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            form="preset-editor-form"
-            className="px-5 h-[38px] rounded-[10px] bg-[#3B82F6] hover:bg-[#2563EB] text-white text-xs font-bold shadow-md transition-transform active:scale-95 cursor-pointer"
-          >
-            Guardar en Botón #{preset.numberLabel}
-          </button>
+        <div className="px-5 py-3.5 border-t border-[#E2E8F0] dark:border-[#2A2D34] bg-[#F4F6F9] dark:bg-[#16181C] flex items-center justify-between gap-3 shrink-0">
+          {/* Delete Button (only in edit mode) */}
+          {!isAdd && onDelete ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (!confirmDeletePending) {
+                  setConfirmDeletePending(true);
+                  window.setTimeout(() => setConfirmDeletePending(false), 4000);
+                  return;
+                }
+                onDelete(preset.id);
+              }}
+              className={`px-3.5 h-[38px] rounded-[10px] text-xs font-semibold border transition-colors flex items-center gap-1.5 cursor-pointer ${
+                confirmDeletePending
+                  ? 'bg-[#EF4444] text-white font-bold border-[#EF4444]'
+                  : 'bg-[#FFFFFF] dark:bg-[#16181C] text-[#EF4444] border-[#EF4444]/40 hover:bg-[#EF4444]/10'
+              }`}
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{confirmDeletePending ? '¿Confirmar eliminación?' : 'Eliminar Canal'}</span>
+            </button>
+          ) : (
+            <div />
+          )}
+
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 h-[38px] rounded-[10px] bg-[#FFFFFF] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] text-xs font-semibold transition-colors cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              form="preset-editor-form"
+              className="px-5 h-[38px] rounded-[10px] bg-[#3B82F6] hover:bg-[#2563EB] text-white text-xs font-bold shadow-md transition-transform active:scale-95 cursor-pointer"
+            >
+              {isAdd ? 'Añadir Canal' : `Guardar Botón #${preset.numberLabel}`}
+            </button>
+          </div>
         </div>
       </div>
     </div>

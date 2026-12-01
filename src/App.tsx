@@ -6,6 +6,7 @@ import {
   Pause,
   Pencil,
   Play,
+  Plus,
   RotateCcw,
   SkipBack,
   SkipForward,
@@ -122,6 +123,7 @@ export default function App() {
 
   const [isEqOpen, setIsEqOpen] = useState(false);
   const [editingPreset, setEditingPreset] = useState<PresetStation | null>(null);
+  const [isAddingPreset, setIsAddingPreset] = useState(false);
   const [confirmRestorePending, setConfirmRestorePending] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -413,17 +415,70 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleTogglePlay, handleNextPreset, handlePrevPreset]);
 
-  const handleSavePreset = (updated: PresetStation) => {
-    setPresets((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
-    setEditingPreset(null);
-    showToast(
-      `Botón #${updated.numberLabel} actualizado`,
-      `${updated.name} • ${updated.subtitle}`,
-      'success'
-    );
+  const handleOpenAddModal = () => {
+    const nextId = presets.length > 0 ? Math.max(...presets.map((p) => p.id)) + 1 : 1;
+    const newPreset: PresetStation = {
+      id: nextId,
+      numberLabel: String(nextId).padStart(2, '0'),
+      name: 'Nuevo Artista',
+      subtitle: 'Emisora Personalizada • Directo',
+      initials: 'NA',
+      color: '#3B82F6',
+      streamUrl: 'https://stream.pcradio.ru/Queen-hi',
+      searchQuery: 'Queen',
+      synthProfile: {
+        tempo: 120,
+        rootFreq: 220,
+        scale: [0, 4, 7, 11, 12],
+        waveform: 'sawtooth',
+      },
+    };
+    setEditingPreset(newPreset);
+    setIsAddingPreset(true);
+  };
 
-    if (updated.id === activeId && isPlaying) {
+  const handleSavePreset = (updated: PresetStation, isNew: boolean) => {
+    if (isNew) {
+      const nextList = [...presets, updated];
+      const indexed = nextList.map((p, idx) => ({
+        ...p,
+        numberLabel: String(idx + 1).padStart(2, '0'),
+      }));
+      setPresets(indexed);
+      setActiveId(updated.id);
+      showToast('Canal añadido', `${updated.name} añadido al catálogo. Total: ${indexed.length} canales.`, 'success');
       playStationLive(updated);
+    } else {
+      setPresets((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+      showToast(
+        `Botón #${updated.numberLabel} actualizado`,
+        `${updated.name} • ${updated.subtitle}`,
+        'success'
+      );
+      if (updated.id === activeId && isPlaying) {
+        playStationLive(updated);
+      }
+    }
+    setEditingPreset(null);
+    setIsAddingPreset(false);
+  };
+
+  const handleDeletePreset = (id: number) => {
+    if (presets.length <= 1) {
+      showToast('No se puede eliminar', 'Debe mantenerse al menos un canal en el catálogo.', 'warning');
+      return;
+    }
+    const filtered = presets.filter((p) => p.id !== id);
+    const indexed = filtered.map((p, idx) => ({
+      ...p,
+      numberLabel: String(idx + 1).padStart(2, '0'),
+    }));
+    setPresets(indexed);
+    setEditingPreset(null);
+    setIsAddingPreset(false);
+    showToast('Canal eliminado', 'El canal ha sido eliminado y se han reindexado los botones.', 'info');
+    if (activeId === id) {
+      playStationLive(indexed[0]);
     }
   };
 
@@ -631,18 +686,21 @@ export default function App() {
           {/* IZQUIERDA: Lista de 20 Presets / Canales (lg:col-span-6) */}
           <div className="lg:col-span-6 h-full flex flex-col bg-[#FFFFFF] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] rounded-2xl p-3.5 sm:p-5 shadow-sm overflow-hidden">
             
-            {/* Cabecera de la lista + Botones de gestión JSON */}
+            {/* Cabecera de la lista con botones de control en la misma línea */}
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E2E8F0] dark:border-[#2A2D34] shrink-0">
-              <div className="flex items-center gap-2">
-                <span className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-[#F8FAFC]">
-                  Catálogo de Canales (20 Artistas)
-                </span>
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#EFF6FF] dark:bg-[#3B82F6]/15 text-[#3B82F6] dark:text-[#4DA8FF]">
-                  ACTIVO
-                </span>
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <button
+                  type="button"
+                  onClick={handleOpenAddModal}
+                  className="px-3 h-[32px] rounded-lg bg-[#3B82F6] hover:bg-[#2563EB] text-white text-xs font-bold flex items-center gap-1 shadow-sm transition-all cursor-pointer"
+                  title="Añadir un nuevo canal"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>CANAL</span>
+                </button>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -901,8 +959,13 @@ export default function App() {
       {/* Modal Editor por Botón */}
       <PresetEditorModal
         preset={editingPreset}
-        onClose={() => setEditingPreset(null)}
+        isAdd={isAddingPreset}
+        onClose={() => {
+          setEditingPreset(null);
+          setIsAddingPreset(false);
+        }}
         onSave={handleSavePreset}
+        onDelete={handleDeletePreset}
       />
 
       {/* Notificaciones Toast */}

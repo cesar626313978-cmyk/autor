@@ -33,6 +33,7 @@ export class MonoStreamAudioEngine {
   private currentPreset: PresetStation | null = null;
   private currentMode: StreamConnectionMode = 'idle';
   private isPlaying = false;
+  private isBuffering = false;
   private volume = 0.85; // 0.0 to 1.0
   private isMuted = false;
   private eqSettings: EQSettings = {
@@ -90,7 +91,7 @@ export class MonoStreamAudioEngine {
 
       this.analyser = this.audioCtx.createAnalyser();
       this.analyser.fftSize = 128;
-      this.analyser.smoothingTimeConstant = 0.82;
+      this.analyser.smoothingTimeConstant = 0.85;
       this.frequencyData = new Uint8Array(this.analyser.frequencyBinCount);
 
       this.synthBusGain = this.audioCtx.createGain();
@@ -113,6 +114,23 @@ export class MonoStreamAudioEngine {
     }
 
     return this.audioCtx;
+  }
+
+  public isActuallyAudible(): boolean {
+    if (!this.isPlaying) return false;
+    if (this.currentMode === 'idle' || this.currentMode === 'connecting') return false;
+    if (this.currentMode === 'synth-backup') return true;
+    if (this.audioEl) {
+      if (
+        this.audioEl.paused ||
+        this.audioEl.ended ||
+        this.audioEl.readyState < 3 ||
+        this.isBuffering
+      ) {
+        return false;
+      }
+    }
+    return true;
   }
 
   public async playPreset(preset: PresetStation): Promise<void> {
@@ -211,6 +229,8 @@ export class MonoStreamAudioEngine {
       }
 
       let settled = false;
+      this.isBuffering = true;
+
       const timeoutId = window.setTimeout(() => {
         if (!settled) {
           settled = true;
@@ -219,12 +239,16 @@ export class MonoStreamAudioEngine {
         }
       }, 4500);
 
-      const onPlaying = () => {
+      const onWaiting = () => {
+        this.isBuffering = true;
+      };
+
+      const onPlayingEvent = () => {
+        this.isBuffering = false;
         if (!settled) {
           settled = true;
           window.clearTimeout(timeoutId);
           cleanupListeners();
-          // Attach runtime drop listener for exponential backoff while playing
           audio.addEventListener('error', () => {
             if (this.isPlaying && token === this.requestToken && this.currentPreset) {
               this.activateSynthBackup(this.currentPreset, token);
@@ -235,6 +259,7 @@ export class MonoStreamAudioEngine {
       };
 
       const onError = () => {
+        this.isBuffering = true;
         if (!settled) {
           settled = true;
           window.clearTimeout(timeoutId);
@@ -244,12 +269,19 @@ export class MonoStreamAudioEngine {
       };
 
       const cleanupListeners = () => {
-        audio.removeEventListener('playing', onPlaying);
+        audio.removeEventListener('playing', onPlayingEvent);
+        audio.removeEventListener('canplay', onPlayingEvent);
+        audio.removeEventListener('waiting', onWaiting);
+        audio.removeEventListener('stalled', onWaiting);
+        audio.removeEventListener('pause', onWaiting);
         audio.removeEventListener('error', onError);
-        audio.removeEventListener('stalled', onError);
       };
 
-      audio.addEventListener('playing', onPlaying);
+      audio.addEventListener('waiting', onWaiting);
+      audio.addEventListener('stalled', onWaiting);
+      audio.addEventListener('playing', onPlayingEvent);
+      audio.addEventListener('canplay', onPlayingEvent);
+      audio.addEventListener('pause', onWaiting);
       audio.addEventListener('error', onError);
 
       audio.play().catch(() => {
@@ -435,7 +467,7 @@ export class MonoStreamAudioEngine {
   public getSpectrumData(barCount = 32): Uint8Array {
     const out = new Uint8Array(barCount);
 
-    if (!this.isPlaying) {
+    if (!this.isActuallyAudible()) {
       return out;
     }
 
@@ -447,7 +479,7 @@ export class MonoStreamAudioEngine {
       let hasSignal = false;
       for (let i = 0; i < barCount; i++) {
         const val = this.frequencyData[i] || 0;
-        if (val > 4) hasSignal = true;
+        if (val > 3) hasSignal = true;
         out[i] = val;
       }
       if (hasSignal) {
@@ -455,22 +487,22 @@ export class MonoStreamAudioEngine {
       }
     }
 
-    // Harmonic EQ-modulated spectrum when playing in direct mode or connecting
-    this.simulatedPhase += 0.11;
+    // Smooth harmonic fallback when CORS blocks frequency data
+    this.simulatedPhase += 0.08;
     const tempoFactor = (this.currentPreset?.synthProfile.tempo || 115) / 120;
     const lowBoost = 1 + this.eqSettings.low / 24;
     const midBoost = 1 + this.eqSettings.mid / 24;
     const highBoost = 1 + this.eqSettings.high / 24;
-    const volScale = this.isMuted ? 0.08 : Math.max(0.25, this.volume);
+    const volScale = this.isMuted ? 0.05 : Math.max(0.2, this.volume);
 
     for (let i = 0; i < barCount; i++) {
       const norm = i / barCount;
       const bandGain = norm < 0.3 ? lowBoost : norm < 0.7 ? midBoost : highBoost;
-      const wave1 = Math.sin(this.simulatedPhase * tempoFactor * 1.4 + i * 0.45);
-      const wave2 = Math.cos(this.simulatedPhase * tempoFactor * 2.3 - i * 0.3);
-      const envelope = Math.sin(norm * Math.PI) * 0.75 + 0.25;
-      const raw = (120 + wave1 * 55 + wave2 * 40) * envelope * bandGain * volScale;
-      out[i] = Math.max(12, Math.min(250, Math.round(raw)));
+      const wave1 = Math.sin(this.simulatedPhase * tempoFactor * 1.2 + i * 0.35);
+      const wave2 = Math.cos(this.simulatedPhase * tempoFactor * 1.8 - i * 0.25);
+      const envelope = Math.sin(norm * Math.PI) * 0.7 + 0.3;
+      const raw = (90 + wave1 * 40 + wave2 * 30) * envelope * bandGain * volScale;
+      out[i] = Math.max(8, Math.min(200, Math.round(raw)));
     }
 
     return out;

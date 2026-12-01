@@ -12,9 +12,8 @@ interface VerticalHiFiSpectrumProps {
 /**
  * VerticalHiFiSpectrum
  * Classic Hi-Fi Vertical Spectrum Analyzer with fixed bottom base and dynamic gradient crests.
- * 48 vertical bars growing exclusively upwards.
- * Vertical gradient: Cyan/Blue (0-55%) -> Emerald/Yellow (55-82%) -> Orange/Red peaks (82-100%).
- * Includes peak hold indicators with smooth gravity fall.
+ * Strictly locked to isActuallyAudible() so it never moves unless music is actively playing.
+ * Features linear interpolation (lerp 0.22) for organic, jump-free animation.
  */
 export const VerticalHiFiSpectrum: React.FC<VerticalHiFiSpectrumProps> = ({
   engine,
@@ -25,10 +24,14 @@ export const VerticalHiFiSpectrum: React.FC<VerticalHiFiSpectrumProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const peaksRef = useRef<number[]>([]);
+  const heightsRef = useRef<number[]>([]);
 
   useEffect(() => {
     if (peaksRef.current.length !== barCount) {
       peaksRef.current = new Array(barCount).fill(0);
+    }
+    if (heightsRef.current.length !== barCount) {
+      heightsRef.current = new Array(barCount).fill(4);
     }
 
     const canvas = canvasRef.current;
@@ -53,11 +56,14 @@ export const VerticalHiFiSpectrum: React.FC<VerticalHiFiSpectrumProps> = ({
       const height = canvas.height;
       ctx.clearRect(0, 0, width, height);
 
-      const data = engine ? engine.getSpectrumData(barCount) : new Uint8Array(barCount);
+      const audible = engine ? engine.isActuallyAudible() : (isPlaying && !!engine);
+      const data = audible && engine ? engine.getSpectrumData(barCount) : new Uint8Array(barCount);
+
       const gap = 2.5 * dpr;
       const totalGap = (barCount - 1) * gap;
       const barWidth = Math.max(2 * dpr, (width - totalGap) / barCount);
       const radius = 2 * dpr;
+      const minRestHeight = Math.max(4 * dpr, height * 0.03);
 
       // Create vertical gradient spanning the entire container height
       const grad = ctx.createLinearGradient(0, height, 0, 0);
@@ -69,36 +75,51 @@ export const VerticalHiFiSpectrum: React.FC<VerticalHiFiSpectrumProps> = ({
       grad.addColorStop(1.0, '#EF4444');  // Red peak
 
       for (let i = 0; i < barCount; i++) {
-        const rawVal = isPlaying ? data[i] || 0 : 8;
-        const normalized = Math.max(0.05, rawVal / 255);
-        const barHeight = Math.max(4 * dpr, normalized * (height - 8 * dpr));
+        const rawVal = audible ? data[i] || 0 : 0;
+        const normalized = rawVal / 255;
+        const targetBarHeight = audible
+          ? Math.max(minRestHeight, normalized * (height - 8 * dpr))
+          : minRestHeight;
+
+        // Linear interpolation (lerp 0.22) for smooth, jump-free organic movement
+        let currentH = heightsRef.current[i] || minRestHeight;
+        currentH += (targetBarHeight - currentH) * 0.22;
+        heightsRef.current[i] = currentH;
 
         const x = i * (barWidth + gap);
-        const y = height - barHeight;
+        const y = height - currentH;
 
         // Draw vertical bar growing upwards from bottom base
         ctx.fillStyle = grad;
         ctx.beginPath();
         if (ctx.roundRect) {
-          ctx.roundRect(x, y, barWidth, barHeight, [radius, radius, 0, 0]);
+          ctx.roundRect(x, y, barWidth, currentH, [radius, radius, 0, 0]);
         } else {
-          ctx.rect(x, y, barWidth, barHeight);
+          ctx.rect(x, y, barWidth, currentH);
         }
         ctx.fill();
 
-        // Peak hold calculation & rendering
-        let currentPeak = peaksRef.current[i] || 0;
-        if (y < currentPeak || currentPeak === 0) {
-          currentPeak = y; // y is smaller at higher amplitude
+        // Peak hold calculation & rendering with smooth gravity fall
+        let currentPeak = peaksRef.current[i] || y;
+        if (audible) {
+          if (y < currentPeak || currentPeak === 0) {
+            currentPeak = y; // y is smaller at higher amplitude
+          } else {
+            currentPeak += 1.5 * dpr; // Gravity fall
+            if (currentPeak > height - minRestHeight) currentPeak = height - minRestHeight;
+          }
         } else {
-          currentPeak += 1.2 * dpr; // Gravity fall
-          if (currentPeak > height - 4 * dpr) currentPeak = height - 4 * dpr;
+          // When not audible, peak holds drop smoothly to bottom
+          currentPeak += 2.5 * dpr;
+          if (currentPeak > height - minRestHeight) currentPeak = height - minRestHeight;
         }
         peaksRef.current[i] = currentPeak;
 
-        // Draw peak indicator line (2px height)
-        ctx.fillStyle = isDark ? '#F8FAFC' : '#0F172A';
-        ctx.fillRect(x, Math.max(2 * dpr, currentPeak - 2 * dpr), barWidth, 2 * dpr);
+        // Draw peak indicator line (2px height) only when audible or falling
+        if (audible || currentPeak < height - minRestHeight - 2) {
+          ctx.fillStyle = isDark ? '#F8FAFC' : '#0F172A';
+          ctx.fillRect(x, Math.max(2 * dpr, currentPeak - 2 * dpr), barWidth, 2 * dpr);
+        }
       }
 
       animationFrameId = window.requestAnimationFrame(renderFrame);
