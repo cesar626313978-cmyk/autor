@@ -966,6 +966,9 @@ export default function App() {
         }}
         onSave={handleSavePreset}
         onDelete={handleDeletePreset}
+        onPreviewStart={() => {
+          if (isPlaying) pauseStationLive();
+        }}
       />
 
       {/* Notificaciones Toast */}

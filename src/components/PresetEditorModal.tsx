@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Check, Globe, Loader2, Radio, Search, Trash2, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, Globe, Loader2, Pause, Play, Radio, Search, Trash2, X } from 'lucide-react';
 import {
   EDITOR_THEME_COLORS,
   QUICK_SEARCH_CHIPS,
@@ -16,6 +16,7 @@ interface PresetEditorModalProps {
   onClose: () => void;
   onSave: (updated: PresetStation, isNew: boolean) => void;
   onDelete?: (id: number) => void;
+  onPreviewStart?: () => void;
 }
 
 export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
@@ -24,6 +25,7 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
   onClose,
   onSave,
   onDelete,
+  onPreviewStart,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [results, setResults] = useState<RadioBrowserStation[]>([]);
@@ -36,6 +38,32 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
   const [color, setColor] = useState('#3B82F6');
   const [confirmDeletePending, setConfirmDeletePending] = useState(false);
 
+  // Station preview audio state
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [previewingUuid, setPreviewingUuid] = useState<string | null>(null);
+  const [isPreviewLoading, setIsPreviewLoading] = useState<boolean>(false);
+
+  const stopPreview = () => {
+    if (previewAudioRef.current) {
+      try {
+        previewAudioRef.current.pause();
+        previewAudioRef.current.removeAttribute('src');
+        previewAudioRef.current.load();
+      } catch {
+        // ignore
+      }
+      previewAudioRef.current = null;
+    }
+    setPreviewingUuid(null);
+    setIsPreviewLoading(false);
+  };
+
+  useEffect(() => {
+    return () => {
+      stopPreview();
+    };
+  }, []);
+
   useEffect(() => {
     if (preset) {
       setName(preset.name);
@@ -44,6 +72,7 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
       setStreamUrl(preset.streamUrl);
       setColor(preset.color);
       setSearchQuery(preset.name);
+      stopPreview();
       if (!isAdd) {
         performSearch(preset.name);
       } else {
@@ -74,7 +103,44 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
 
   if (!preset) return null;
 
+  const handleTogglePreview = (station: RadioBrowserStation) => {
+    const uuid = station.stationuuid || station.name;
+    if (previewingUuid === uuid) {
+      stopPreview();
+      return;
+    }
+
+    stopPreview();
+    onPreviewStart?.(); // pause main app audio if playing
+
+    const url = station.url_resolved || station.url;
+    if (!url) return;
+
+    setPreviewingUuid(uuid);
+    setIsPreviewLoading(true);
+
+    const audio = new Audio();
+    audio.preload = 'auto';
+    audio.src = url;
+    previewAudioRef.current = audio;
+
+    audio.addEventListener('playing', () => {
+      setIsPreviewLoading(false);
+    });
+
+    audio.addEventListener('error', () => {
+      setIsPreviewLoading(false);
+      setPreviewingUuid(null);
+    });
+
+    audio.play().catch(() => {
+      setIsPreviewLoading(false);
+      setPreviewingUuid(null);
+    });
+  };
+
   const handleChooseStation = (station: RadioBrowserStation) => {
+    stopPreview();
     const cleanStationName = station.name.trim() || name;
     const countryLabel = station.country || station.countrycode || 'Internacional';
     const firstTag = station.tags
@@ -107,6 +173,7 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    stopPreview();
     const trimmedName = name.trim() || 'Nuevo Artista';
     const trimmedSubtitle = subtitle.trim() || 'Emisora Personalizada • Directo';
     const trimmedInitials =
@@ -125,6 +192,11 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
       },
       isAdd
     );
+  };
+
+  const handleClose = () => {
+    stopPreview();
+    onClose();
   };
 
   return (
@@ -153,14 +225,14 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
                 {isAdd ? 'Añadir Nuevo Canal' : `Configurar Botón #${preset.numberLabel}`}
               </h2>
               <p className="text-xs text-[#475569] dark:text-[#94A3B8]">
-                Busca entre +35.000 emisoras globales o personaliza manualmente el canal
+                Busca entre +35.000 emisoras globales, pruébalas antes de elegir o personaliza manualmente
               </p>
             </div>
           </div>
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="min-w-[40px] min-h-[40px] rounded-[10px] bg-[#FFFFFF] dark:bg-[#1C1E22] border border-[#E2E8F0] dark:border-[#2A2D34] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] flex items-center justify-center transition-colors cursor-pointer"
             aria-label="Cerrar editor"
           >
@@ -226,11 +298,13 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
                 </div>
               ) : (
                 results.map((station) => {
-                  const isCurrentUrl =
-                    (station.url_resolved || station.url) === streamUrl;
+                  const stationUuid = station.stationuuid || station.name;
+                  const isCurrentUrl = (station.url_resolved || station.url) === streamUrl;
+                  const isPreviewing = previewingUuid === stationUuid;
+
                   return (
                     <div
-                      key={station.stationuuid || station.name}
+                      key={stationUuid}
                       className="p-3 flex items-center justify-between gap-3 hover:bg-[#FFFFFF] dark:hover:bg-[#1C1E22] transition-colors"
                     >
                       <div className="min-w-0 flex-1">
@@ -248,17 +322,39 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
                         </p>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => handleChooseStation(station)}
-                        className={`px-3.5 py-2 min-h-[36px] rounded-[10px] text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                          isCurrentUrl
-                            ? 'bg-emerald-500 text-white'
-                            : 'bg-[#3B82F6] hover:bg-[#2563EB] text-white'
-                        }`}
-                      >
-                        {isCurrentUrl ? 'Elegida ✓' : 'Elegir'}
-                      </button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePreview(station)}
+                          className={`px-3 py-2 min-h-[36px] rounded-[10px] text-xs font-semibold border flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
+                            isPreviewing
+                              ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
+                              : 'bg-[#FFFFFF] dark:bg-[#16181C] border-[#E2E8F0] dark:border-[#2A2D34] text-[#0F172A] dark:text-[#F8FAFC] hover:border-[#3B82F6]'
+                          }`}
+                          title="Probar este canal antes de elegirlo"
+                        >
+                          {isPreviewLoading && isPreviewing ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : isPreviewing ? (
+                            <Pause className="w-3.5 h-3.5 fill-current" />
+                          ) : (
+                            <Play className="w-3.5 h-3.5 fill-current text-[#3B82F6]" />
+                          )}
+                          <span>{isPreviewing ? 'Parar' : 'Probar'}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleChooseStation(station)}
+                          className={`px-3.5 py-2 min-h-[36px] rounded-[10px] text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                            isCurrentUrl
+                              ? 'bg-emerald-500 text-white'
+                              : 'bg-[#3B82F6] hover:bg-[#2563EB] text-white'
+                          }`}
+                        >
+                          {isCurrentUrl ? 'Elegida ✓' : 'Elegir'}
+                        </button>
+                      </div>
                     </div>
                   );
                 })
@@ -292,7 +388,7 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
                   }
                 }}
                 placeholder="Ej. Queen"
-                className="w-full h-10 px-3 rounded-lg bg-[#FFFFFF] dark:bg-[#1C1E22] border border-[#E2E8F0] dark:border-[#2A2D34] text-sm text-[#0F172A] dark:text-[#F8FAFC] focus:outline-none focus:border-[#3B82F6]"
+                className="w-full h-10 px-3 rounded-lg bg-[#FFFFFF] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] text-sm text-[#0F172A] dark:text-[#F8FAFC] focus:outline-none focus:border-[#3B82F6]"
               />
             </div>
 
@@ -307,7 +403,7 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
                 value={subtitle}
                 onChange={(e) => setSubtitle(e.target.value)}
                 placeholder="Ej. Queen • Reino Unido"
-                className="w-full h-10 px-3 rounded-lg bg-[#FFFFFF] dark:bg-[#1C1E22] border border-[#E2E8F0] dark:border-[#2A2D34] text-sm text-[#0F172A] dark:text-[#F8FAFC] focus:outline-none focus:border-[#3B82F6]"
+                className="w-full h-10 px-3 rounded-lg bg-[#FFFFFF] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] text-sm text-[#0F172A] dark:text-[#F8FAFC] focus:outline-none focus:border-[#3B82F6]"
               />
             </div>
 
@@ -322,7 +418,7 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
                   maxLength={3}
                   value={initials}
                   onChange={(e) => setInitials(e.target.value.toUpperCase())}
-                  className="w-full h-10 px-3 rounded-lg bg-[#FFFFFF] dark:bg-[#1C1E22] border border-[#E2E8F0] dark:border-[#2A2D34] text-sm font-mono font-bold text-center text-[#0F172A] dark:text-[#F8FAFC] uppercase focus:outline-none focus:border-[#3B82F6]"
+                  className="w-full h-10 px-3 rounded-lg bg-[#FFFFFF] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] text-sm font-mono font-bold text-center text-[#0F172A] dark:text-[#F8FAFC] uppercase focus:outline-none focus:border-[#3B82F6]"
                 />
               </div>
 
@@ -330,7 +426,7 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
                 <label className="block text-xs font-medium text-[#475569] dark:text-[#94A3B8] mb-1">
                   Color Temático (7 Acentos)
                 </label>
-                <div className="flex items-center justify-between gap-1.5 h-10 px-2 rounded-lg bg-[#FFFFFF] dark:bg-[#1C1E22] border border-[#E2E8F0] dark:border-[#2A2D34]">
+                <div className="flex items-center justify-between gap-1.5 h-10 px-2 rounded-lg bg-[#FFFFFF] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34]">
                   {EDITOR_THEME_COLORS.map((c) => {
                     const selected = color.toLowerCase() === c.hex.toLowerCase();
                     return (
@@ -364,7 +460,7 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
                 value={streamUrl}
                 onChange={(e) => setStreamUrl(e.target.value)}
                 placeholder="https://..."
-                className="w-full h-10 px-3 rounded-lg bg-[#FFFFFF] dark:bg-[#1C1E22] border border-[#E2E8F0] dark:border-[#2A2D34] text-xs font-mono text-[#0F172A] dark:text-[#F8FAFC] focus:outline-none focus:border-[#3B82F6]"
+                className="w-full h-10 px-3 rounded-lg bg-[#FFFFFF] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] text-xs font-mono text-[#0F172A] dark:text-[#F8FAFC] focus:outline-none focus:border-[#3B82F6]"
               />
             </div>
 
@@ -421,7 +517,7 @@ export const PresetEditorModal: React.FC<PresetEditorModalProps> = ({
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="px-4 h-[38px] rounded-[10px] bg-[#FFFFFF] dark:bg-[#16181C] border border-[#E2E8F0] dark:border-[#2A2D34] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] text-xs font-semibold transition-colors cursor-pointer"
             >
               Cancelar
