@@ -257,6 +257,25 @@ export default function App() {
   }, [eqSettings]);
 
   // Playback Control Handlers
+  const handlePlay = useCallback(() => {
+    const station = currentStationRef.current;
+    if (!station) return;
+    playRequestIdRef.current += 1;
+    setActiveId(station.id);
+    if ('mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.playbackState = 'playing';
+      } catch {
+        // ignore
+      }
+    }
+    engineRef.current?.resumeAudioContextAndPlay(station);
+  }, []);
+
+  const handlePause = useCallback(() => {
+    pauseStationLive();
+  }, [pauseStationLive]);
+
   const handleSelectPreset = useCallback(
     (preset: PresetStation) => {
       if (activeId === preset.id && isPlaying) {
@@ -270,11 +289,11 @@ export default function App() {
 
   const handleTogglePlay = useCallback(() => {
     if (isPlaying) {
-      pauseStationLive();
+      handlePause();
     } else {
-      playStationLive(currentStationRef.current);
+      handlePlay();
     }
-  }, [isPlaying, pauseStationLive, playStationLive]);
+  }, [isPlaying, handlePause, handlePlay]);
 
   const handlePrevPreset = useCallback(() => {
     const list = presetsRef.current;
@@ -318,38 +337,49 @@ export default function App() {
     engineRef.current?.setEqualizer(nextEq);
   }, []);
 
-  // 1. Register permanent MediaSession action handlers ONCE on mount
+  // 1. Synchronized actionsRef on every render so Tesla Model 3 steering wheel handlers never hit stale closures
+  const actionsRef = useRef({
+    play: handlePlay,
+    pause: handlePause,
+    togglePlay: handleTogglePlay,
+    next: handleNextPreset,
+    prev: handlePrevPreset,
+  });
+
+  actionsRef.current = {
+    play: handlePlay,
+    pause: handlePause,
+    togglePlay: handleTogglePlay,
+    next: handleNextPreset,
+    prev: handlePrevPreset,
+  };
+
+  // 2. Register permanent MediaSession action handlers connected through actionsRef
   useEffect(() => {
     if (!('mediaSession' in navigator)) return;
 
-    const handleTeslaWheelPlay = () => {
-      const station = currentStationRef.current;
-      if (!station) return;
-      playStationLive(station);
-    };
+    const registerHandlers = () => {
+      const actions: Array<[MediaSessionAction, MediaSessionActionHandler]> = [
+        ['play', () => actionsRef.current.play()],
+        ['pause', () => actionsRef.current.pause()],
+        ['stop', () => actionsRef.current.pause()], // Map stop to pause, never close session
+        ['previoustrack', () => actionsRef.current.prev()],
+        ['nexttrack', () => actionsRef.current.next()],
+      ];
 
-    const handleTeslaWheelPause = () => {
-      pauseStationLive();
-    };
-
-    const actions: Array<[MediaSessionAction, MediaSessionActionHandler]> = [
-      ['play', handleTeslaWheelPlay],
-      ['pause', handleTeslaWheelPause],
-      ['stop', handleTeslaWheelPause],
-      ['previoustrack', () => handlePrevPreset()],
-      ['nexttrack', () => handleNextPreset()],
-    ];
-
-    for (const [action, handler] of actions) {
-      try {
-        navigator.mediaSession.setActionHandler(action, handler);
-      } catch {
-        // Ignore unsupported mediaSession action
+      for (const [action, handler] of actions) {
+        try {
+          navigator.mediaSession.setActionHandler(action, handler);
+        } catch {
+          // Ignore unsupported mediaSession action
+        }
       }
-    }
-  }, [playStationLive, pauseStationLive, handlePrevPreset, handleNextPreset]);
+    };
 
-  // 2. Keep MediaSession metadata and playbackState synced
+    registerHandlers();
+  }, [activePreset, isPlaying]);
+
+  // 3. Keep MediaSession metadata intact and playbackState strictly 'playing' or 'paused' (never 'none')
   useEffect(() => {
     if (!('mediaSession' in navigator)) return;
 
@@ -380,7 +410,7 @@ export default function App() {
     }
   }, [activePreset, isPlaying]);
 
-  // Multimedia Keyboard Shortcuts with 300ms Debounce
+  // 4. Global Multimedia Keyboard & AVRCP Fallback Listener (MediaPlayPause, MediaPlay, MediaPause, MediaTrackNext, MediaTrackPrevious)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -399,21 +429,29 @@ export default function App() {
       if (e.code === 'Space' || e.key === 'MediaPlayPause') {
         e.preventDefault();
         lastKeyTimeRef.current = now;
-        handleTogglePlay();
+        actionsRef.current.togglePlay();
+      } else if (e.key === 'MediaPlay') {
+        e.preventDefault();
+        lastKeyTimeRef.current = now;
+        actionsRef.current.play();
+      } else if (e.key === 'MediaPause' || e.key === 'MediaStop') {
+        e.preventDefault();
+        lastKeyTimeRef.current = now;
+        actionsRef.current.pause();
       } else if (e.key === 'MediaTrackNext' || e.code === 'ArrowRight') {
         e.preventDefault();
         lastKeyTimeRef.current = now;
-        handleNextPreset();
+        actionsRef.current.next();
       } else if (e.key === 'MediaTrackPrevious' || e.code === 'ArrowLeft') {
         e.preventDefault();
         lastKeyTimeRef.current = now;
-        handlePrevPreset();
+        actionsRef.current.prev();
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleTogglePlay, handleNextPreset, handlePrevPreset]);
+  }, []);
 
   const handleOpenAddModal = () => {
     const nextId = presets.length > 0 ? Math.max(...presets.map((p) => p.id)) + 1 : 1;

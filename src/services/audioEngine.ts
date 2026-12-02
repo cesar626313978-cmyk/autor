@@ -24,6 +24,8 @@ export class MonoStreamAudioEngine {
   private compressor: DynamicsCompressorNode | null = null;
   private masterGain: GainNode | null = null;
   private analyser: AnalyserNode | null = null;
+  private keepAliveOsc: OscillatorNode | null = null;
+  private keepAliveGain: GainNode | null = null;
 
   private currentPreset: PresetStation | null = null;
   private currentMode: StreamConnectionMode = 'idle';
@@ -106,13 +108,85 @@ export class MonoStreamAudioEngine {
       this.compressor.connect(this.masterGain);
       this.masterGain.connect(this.analyser);
       this.analyser.connect(this.audioCtx.destination);
+
+      // Silent Keep-Alive Oscillator Bridge (gain = 0.0001 connected directly to destination, bypassing analyser)
+      // Ensures Tesla Chromium retains MediaSession ownership while paused
+      this.ensureKeepAliveBridge();
     }
 
     if (this.audioCtx.state === 'suspended') {
       this.audioCtx.resume().catch(() => {});
     }
 
+    this.ensureKeepAliveBridge();
+
     return this.audioCtx;
+  }
+
+  private ensureKeepAliveBridge(): void {
+    if (!this.audioCtx) return;
+    if (!this.keepAliveOsc || !this.keepAliveGain) {
+      try {
+        const osc = this.audioCtx.createOscillator();
+        const gain = this.audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 20;
+        gain.gain.value = 0.0001; // Inaudible keep-alive signal
+        osc.connect(gain);
+        gain.connect(this.audioCtx.destination);
+        osc.start();
+        this.keepAliveOsc = osc;
+        this.keepAliveGain = gain;
+      } catch {
+        // ignore
+      }
+    } else if (this.keepAliveGain && this.audioCtx) {
+      this.keepAliveGain.gain.setValueAtTime(0.0001, this.audioCtx.currentTime);
+    }
+  }
+
+  public async resumeAudioContextAndPlay(preset: PresetStation): Promise<void> {
+    const ctx = this.ensureAudioContext();
+    if (ctx.state === 'suspended') {
+      try {
+        await ctx.resume();
+      } catch {
+        // ignore
+      }
+    }
+    this.ensureKeepAliveBridge();
+
+    // If the same preset's audio element is already loaded and simply paused, try immediate play() first
+    if (
+      this.audioEl &&
+      this.currentPreset?.id === preset.id &&
+      this.audioEl.src &&
+      this.audioEl.paused
+    ) {
+      this.isPlaying = true;
+      this.callbacks.onPlayStateChange(true);
+      if ('mediaSession' in navigator) {
+        try {
+          navigator.mediaSession.playbackState = 'playing';
+        } catch {
+          // ignore
+        }
+      }
+      try {
+        await this.audioEl.play();
+        this.isSearchingSignal = false;
+        this.markAudibleIfReady();
+        this.setMode(
+          this.mediaSource ? 'live-dsp' : 'live-direct',
+          this.mediaSource ? 'Stream Directo • DSP 3 Bandas Activo' : 'Stream En Vivo • Modo Directo'
+        );
+        return;
+      } catch {
+        // Fall through to full playPreset stream reconnection if paused stream buffer expired
+      }
+    }
+
+    await this.playPreset(preset);
   }
 
   public getAudioElement(): HTMLAudioElement | null {
@@ -457,6 +531,12 @@ export class MonoStreamAudioEngine {
         // ignore
       }
     }
+    // Keep silent keep-alive bridge active so Tesla Chromium never drops MediaSession ownership while paused
+    if (this.audioCtx && this.audioCtx.state === 'suspended') {
+      this.audioCtx.resume().catch(() => {});
+    }
+    this.ensureKeepAliveBridge();
+
     if ('mediaSession' in navigator) {
       try {
         navigator.mediaSession.playbackState = 'paused';
@@ -472,7 +552,7 @@ export class MonoStreamAudioEngine {
     if (this.isPlaying && this.currentPreset?.id === preset.id) {
       this.pause();
     } else {
-      await this.playPreset(preset);
+      await this.resumeAudioContextAndPlay(preset);
     }
   }
 
@@ -678,6 +758,23 @@ export class MonoStreamAudioEngine {
   public destroy(): void {
     this.pause();
     this.destroyAudioElement();
+    if (this.keepAliveOsc) {
+      try {
+        this.keepAliveOsc.stop();
+        this.keepAliveOsc.disconnect();
+      } catch {
+        // ignore
+      }
+      this.keepAliveOsc = null;
+    }
+    if (this.keepAliveGain) {
+      try {
+        this.keepAliveGain.disconnect();
+      } catch {
+        // ignore
+      }
+      this.keepAliveGain = null;
+    }
     if (this.audioCtx) {
       this.audioCtx.close().catch(() => {});
       this.audioCtx = null;
